@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.5](https://github.com/jrjohn/arcana-android/compare/v1.3.4...v1.3.5) (2026-12-02)
+
+
+### Bug Fixes
+
+* **deps:** update dependency org.jetbrains.kotlin.plugin.serialization to v2.5.0 ([#174](https://github.com/jrjohn/arcana-android/issues/174)) ([242a5ea](https://github.com/jrjohn/arcana-android/commit/242a5eae966ba3245f2d0c993a80219beb8819f4))
+
 ## [1.3.4](https://github.com/jrjohn/arcana-android/compare/v1.3.3...v1.3.4) (2026-11-28)
 
 
