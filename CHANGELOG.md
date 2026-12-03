@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.7](https://github.com/jrjohn/arcana-android/compare/v1.3.6...v1.3.7) (2026-12-03)
+
+
+### Bug Fixes
+
+* **deps:** update dependency androidx.compose:compose-bom to v2026.12.00 ([#178](https://github.com/jrjohn/arcana-android/issues/178)) ([0b7bbdd](https://github.com/jrjohn/arcana-android/commit/0b7bbdd8fd2ae5929a7e92ab2f1d9fee51fbdc22))
+
 ## [1.3.6](https://github.com/jrjohn/arcana-android/compare/v1.3.5...v1.3.6) (2026-12-03)
 
 
