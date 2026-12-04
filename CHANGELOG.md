@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.9](https://github.com/jrjohn/arcana-android/compare/v1.3.8...v1.3.9) (2026-12-04)
+
+
+### Bug Fixes
+
+* **deps:** update kotlin monorepo to v2.5.0 ([#182](https://github.com/jrjohn/arcana-android/issues/182)) ([4b51d00](https://github.com/jrjohn/arcana-android/commit/4b51d003c5510e2fe4213f46b326c9f691459d68))
+
 ## [1.3.8](https://github.com/jrjohn/arcana-android/compare/v1.3.7...v1.3.8) (2026-12-04)
 
 
