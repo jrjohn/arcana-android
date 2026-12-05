@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.10](https://github.com/jrjohn/arcana-android/compare/v1.3.9...v1.3.10) (2026-12-05)
+
+
+### Bug Fixes
+
+* **deps:** update kotlin to v2.5.0 ([#184](https://github.com/jrjohn/arcana-android/issues/184)) ([cf8a5be](https://github.com/jrjohn/arcana-android/commit/cf8a5be0aa31567c64d21901ea5840ab3b8fc1c1))
+
 ## [1.3.9](https://github.com/jrjohn/arcana-android/compare/v1.3.8...v1.3.9) (2026-12-04)
 
 
