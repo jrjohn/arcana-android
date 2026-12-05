@@ -5,7 +5,7 @@
 [![Architecture Rating](.github/badges/architecture-rating-9-2-10-gold-svg-14cd4a12.svg)](#-architecture-evaluation)
 [![Grade](.github/badges/grade-a-success-svg-d6d750cf.svg)](#-architecture-evaluation)
 [![Production Ready](.github/badges/production-ready-brightgreen-svg-c1324639.svg)](#-architecture-evaluation)
-[![Kotlin](.github/badges/kotlin-2-4-21-purple-8aa3f7b1.svg)](https://kotlinlang.org)
+[![Kotlin](.github/badges/kotlin-2-5-0-purple-5c1e7d02.svg)](https://kotlinlang.org)
 [![Compose](.github/badges/jetpack-compose-latest-blue-svg-1275a89b.svg)](https://developer.android.com/jetpack/compose)
 [![AGP](.github/badges/agp-9-5-green-7cca877a.svg)](https://developer.android.com/build/releases/gradle-plugin)
 [![compileSdk](.github/badges/compilesdk-37-brightgreen-svg-49575197.svg)](https://developer.android.com/tools/releases/platforms)
@@ -452,7 +452,7 @@ fun UserDialog(
 ### Core Technologies
 | Category | Technology | Purpose |
 |----------|-----------|---------|
-| **Language** | Kotlin 2.4+ | Modern, concise, safe |
+| **Language** | Kotlin 2.5+ | Modern, concise, safe |
 | **UI Framework** | Jetpack Compose | Declarative UI |
 | **Architecture** | Clean Architecture + MVVM | Maintainable, testable |
 | **Async** | Coroutines + Flow | Reactive programming |
