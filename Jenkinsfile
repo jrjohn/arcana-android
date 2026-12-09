@@ -36,7 +36,9 @@ pipeline {
         // ~6.5h. The old 360m timeout was sized when those release stages failed
         // instantly (0m, broken keystore mount) and aborted #51 mid-APK at 384m.
         timeout(time: 540, unit: 'MINUTES')
-        disableConcurrentBuilds()
+        // PR builds: a newer push aborts the older build (frees executors + locks; Renovate PRs stacked 5 builds 2026-12-09).
+        // main / release branches: abortPrevious=false -> queue, never cut a release/sign/push midway.
+        disableConcurrentBuilds(abortPrevious: env.CHANGE_ID != null)
         buildDiscarder(logRotator(numToKeepStr: '10'))
         timestamps()
         // Render ANSI colour codes (gradle/fastlane) in the Jenkins console.
