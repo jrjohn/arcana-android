@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.11](https://github.com/jrjohn/arcana-android/compare/v1.3.10...v1.3.11) (2026-12-09)
+
+
+### Bug Fixes
+
+* **deps:** update dependency org.jetbrains.dokka to v2.3.1 ([#187](https://github.com/jrjohn/arcana-android/issues/187)) ([9a9596d](https://github.com/jrjohn/arcana-android/commit/9a9596d7a631e8175de0d2b6110f529f9672cd6e))
+
 ## [1.3.10](https://github.com/jrjohn/arcana-android/compare/v1.3.9...v1.3.10) (2026-12-05)
 
 
