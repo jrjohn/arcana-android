@@ -180,7 +180,7 @@ updateUser(user)
 - 💾 **Persistent Storage** - Room Database
 - 🌐 **RESTful API** - Ktorfit + Ktor Client
 - 🏗️ **Input/Output Pattern** - Clean ViewModel architecture with structured events and state
-- 📝 **Auto-Generated Docs** (Experimental) - Dokka is configured, but Dokka does not yet support AGP 9 (Kotlin/dokka#4256), so API-doc output is not verified in CI
+- 📝 **Auto-Generated Docs** (Experimental) - a local `./gradlew build` runs Dokka and copies API docs into `docs/api/`, but Dokka does not officially support AGP 9 yet (Kotlin/dokka#4256) and CI does not check the output
 
 ---
 

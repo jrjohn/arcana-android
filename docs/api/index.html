@@ -19,6 +19,7 @@
         }
       }
     </script>
+<script type="text/javascript" src="https://unpkg.com/kotlin-playground@1/dist/playground.min.js" async="async"></script>
 <script type="text/javascript" src="scripts/sourceset_dependencies.js" async="async"></script>
 <link href="styles/style.css" rel="Stylesheet">
 <link href="styles/main.css" rel="Stylesheet">
@@ -47,6 +48,10 @@
         <div class="navigation-controls">
         <ul class="filter-section filter-section_loading" id="filter-section" aria-label="Target filter">
                 <button class="platform-tag platform-selector jvm-like" data-active="" aria-pressed="true"
+                        data-filter=":app/debug">debug</button>
+                <button class="platform-tag platform-selector jvm-like" data-active="" aria-pressed="true"
+                        data-filter=":app/main">androidJvm</button>
+                <button class="platform-tag platform-selector jvm-like" data-active="" aria-pressed="true"
                         data-filter=":app/release">release</button>
             <div class="dropdown filter-section--dropdown" data-role="dropdown" id="filter-section-dropdown">
                 <button class="button button_dropdown filter-section--dropdown-toggle" role="combobox"
@@ -62,6 +67,22 @@
                             <i class="ui-kit-icon ui-kit-icon_cross"></i>
                         </button>
                     </div>
+                        <li role="option" class="dropdown--option platform-selector-option jvm-like" tabindex="0">
+                            <label class="checkbox">
+                                <input type="checkbox" class="checkbox--input" id=":app/debug"
+                                       data-filter=":app/debug"/>
+                                <span class="checkbox--icon"></span>
+                                debug
+                            </label>
+                        </li>
+                        <li role="option" class="dropdown--option platform-selector-option jvm-like" tabindex="0">
+                            <label class="checkbox">
+                                <input type="checkbox" class="checkbox--input" id=":app/main"
+                                       data-filter=":app/main"/>
+                                <span class="checkbox--icon"></span>
+                                androidJvm
+                            </label>
+                        </li>
                         <li role="option" class="dropdown--option platform-selector-option jvm-like" tabindex="0">
                             <label class="checkbox">
                                 <input type="checkbox" class="checkbox--input" id=":app/release"
@@ -103,23 +124,25 @@
         </nav>
         <div id="resizer" class="resizer" data-item-type="BAR"></div>
         <div id="main" data-item-type="SECTION" role="main">
-<div class="main-content" id="content" pageIds="Arcana Android::////PointingToDeclaration//-865142711">
+<div class="main-content" id="content" pageIds="Arcana Android::////PointingToDeclaration//-476713956">
   <div class="breadcrumbs"></div>
   <div class="cover ">
     <h1 class="cover"><span><span>Arcana</span></span> <span><span>Android</span></span></h1>
   </div>
   <h2 class="">Packages</h2>
-  <div class="table"><a data-name="-1855088011%2FPackages%2F-865142711" anchor-label="com.example.arcana" id="-1855088011%2FPackages%2F-865142711" data-filterable-set=":app/release"></a>
-    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/release" data-filterable-set=":app/release">
+  <div class="table"><a data-name="-1855088011%2FPackages%2F-476713956" anchor-label="com.example.arcana" id="-1855088011%2FPackages%2F-476713956" data-filterable-set=":app/debug,:app/main,:app/release"></a>
+    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/debug,:app/main,:app/release" data-filterable-set=":app/debug,:app/main,:app/release">
       <div>
         <div class="main-subrow ">
           <div class=""><span class="inline-flex">
               <div><a href="-arcana -android/com.example.arcana/index.html">com.example.arcana</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1855088011%2FPackages%2F-865142711"></span>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1855088011%2FPackages%2F-476713956"></span>
                 <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
               </span></span></div>
           <div class="pull-right platform-tags--wrapper">
             <div class="platform-tags no-gutters">
+              <div class="platform-tag jvm-like">androidJvm</div>
+              <div class="platform-tag jvm-like">debug</div>
               <div class="platform-tag jvm-like">release</div>
             </div>
           </div>
@@ -127,17 +150,19 @@
         <div></div>
       </div>
     </div>
-<a data-name="612427348%2FPackages%2F-865142711" anchor-label="com.example.arcana.core.analytics" id="612427348%2FPackages%2F-865142711" data-filterable-set=":app/release"></a>
-    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/release" data-filterable-set=":app/release">
+<a data-name="612427348%2FPackages%2F-476713956" anchor-label="com.example.arcana.core.analytics" id="612427348%2FPackages%2F-476713956" data-filterable-set=":app/debug,:app/main,:app/release"></a>
+    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/debug,:app/main,:app/release" data-filterable-set=":app/debug,:app/main,:app/release">
       <div>
         <div class="main-subrow ">
           <div class=""><span class="inline-flex">
               <div><a href="-arcana -android/com.example.arcana.core.analytics/index.html">com.example.arcana.core.analytics</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="612427348%2FPackages%2F-865142711"></span>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="612427348%2FPackages%2F-476713956"></span>
                 <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
               </span></span></div>
           <div class="pull-right platform-tags--wrapper">
             <div class="platform-tags no-gutters">
+              <div class="platform-tag jvm-like">androidJvm</div>
+              <div class="platform-tag jvm-like">debug</div>
               <div class="platform-tag jvm-like">release</div>
             </div>
           </div>
@@ -145,35 +170,37 @@
         <div></div>
       </div>
     </div>
-<a data-name="-746158582%2FPackages%2F-865142711" anchor-label="com.example.arcana.core.analytics.annotations" id="-746158582%2FPackages%2F-865142711" data-filterable-set=":app/release"></a>
-    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/release" data-filterable-set=":app/release">
+<a data-name="-746158582%2FPackages%2F1606452474" anchor-label="com.example.arcana.core.analytics.annotations" id="-746158582%2FPackages%2F1606452474" data-filterable-set=":app/main"></a>
+    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/main" data-filterable-set=":app/main">
       <div>
         <div class="main-subrow ">
           <div class=""><span class="inline-flex">
               <div><a href="-arcana -android/com.example.arcana.core.analytics.annotations/index.html">com.example.arcana.core.analytics.annotations</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-746158582%2FPackages%2F-865142711"></span>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-746158582%2FPackages%2F1606452474"></span>
                 <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
               </span></span></div>
           <div class="pull-right platform-tags--wrapper">
             <div class="platform-tags no-gutters">
-              <div class="platform-tag jvm-like">release</div>
+              <div class="platform-tag jvm-like">androidJvm</div>
             </div>
           </div>
         </div>
         <div></div>
       </div>
     </div>
-<a data-name="-1295839967%2FPackages%2F-865142711" anchor-label="com.example.arcana.core.common" id="-1295839967%2FPackages%2F-865142711" data-filterable-set=":app/release"></a>
-    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/release" data-filterable-set=":app/release">
+<a data-name="-1295839967%2FPackages%2F-476713956" anchor-label="com.example.arcana.core.common" id="-1295839967%2FPackages%2F-476713956" data-filterable-set=":app/debug,:app/main,:app/release"></a>
+    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/debug,:app/main,:app/release" data-filterable-set=":app/debug,:app/main,:app/release">
       <div>
         <div class="main-subrow ">
           <div class=""><span class="inline-flex">
               <div><a href="-arcana -android/com.example.arcana.core.common/index.html">com.example.arcana.core.common</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1295839967%2FPackages%2F-865142711"></span>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1295839967%2FPackages%2F-476713956"></span>
                 <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
               </span></span></div>
           <div class="pull-right platform-tags--wrapper">
             <div class="platform-tags no-gutters">
+              <div class="platform-tag jvm-like">androidJvm</div>
+              <div class="platform-tag jvm-like">debug</div>
               <div class="platform-tag jvm-like">release</div>
             </div>
           </div>
@@ -181,35 +208,19 @@
         <div></div>
       </div>
     </div>
-<a data-name="-241746721%2FPackages%2F-865142711" anchor-label="com.example.arcana.data.analytics" id="-241746721%2FPackages%2F-865142711" data-filterable-set=":app/release"></a>
-    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/release" data-filterable-set=":app/release">
-      <div>
-        <div class="main-subrow ">
-          <div class=""><span class="inline-flex">
-              <div><a href="-arcana -android/com.example.arcana.data.analytics/index.html">com.example.arcana.data.analytics</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-241746721%2FPackages%2F-865142711"></span>
-                <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-              </span></span></div>
-          <div class="pull-right platform-tags--wrapper">
-            <div class="platform-tags no-gutters">
-              <div class="platform-tag jvm-like">release</div>
-            </div>
-          </div>
-        </div>
-        <div></div>
-      </div>
-    </div>
-<a data-name="1340297220%2FPackages%2F-865142711" anchor-label="com.example.arcana.data.local" id="1340297220%2FPackages%2F-865142711" data-filterable-set=":app/release"></a>
-    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/release" data-filterable-set=":app/release">
+<a data-name="1340297220%2FPackages%2F-476713956" anchor-label="com.example.arcana.data.local" id="1340297220%2FPackages%2F-476713956" data-filterable-set=":app/debug,:app/main,:app/release"></a>
+    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/debug,:app/main,:app/release" data-filterable-set=":app/debug,:app/main,:app/release">
       <div>
         <div class="main-subrow ">
           <div class=""><span class="inline-flex">
               <div><a href="-arcana -android/com.example.arcana.data.local/index.html">com.example.arcana.data.local</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1340297220%2FPackages%2F-865142711"></span>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1340297220%2FPackages%2F-476713956"></span>
                 <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
               </span></span></div>
           <div class="pull-right platform-tags--wrapper">
             <div class="platform-tags no-gutters">
+              <div class="platform-tag jvm-like">androidJvm</div>
+              <div class="platform-tag jvm-like">debug</div>
               <div class="platform-tag jvm-like">release</div>
             </div>
           </div>
@@ -217,17 +228,19 @@
         <div></div>
       </div>
     </div>
-<a data-name="-416999768%2FPackages%2F-865142711" anchor-label="com.example.arcana.data.local.dao" id="-416999768%2FPackages%2F-865142711" data-filterable-set=":app/release"></a>
-    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/release" data-filterable-set=":app/release">
+<a data-name="-416999768%2FPackages%2F-476713956" anchor-label="com.example.arcana.data.local.dao" id="-416999768%2FPackages%2F-476713956" data-filterable-set=":app/debug,:app/main,:app/release"></a>
+    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/debug,:app/main,:app/release" data-filterable-set=":app/debug,:app/main,:app/release">
       <div>
         <div class="main-subrow ">
           <div class=""><span class="inline-flex">
               <div><a href="-arcana -android/com.example.arcana.data.local.dao/index.html">com.example.arcana.data.local.dao</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-416999768%2FPackages%2F-865142711"></span>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-416999768%2FPackages%2F-476713956"></span>
                 <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
               </span></span></div>
           <div class="pull-right platform-tags--wrapper">
             <div class="platform-tags no-gutters">
+              <div class="platform-tag jvm-like">androidJvm</div>
+              <div class="platform-tag jvm-like">debug</div>
               <div class="platform-tag jvm-like">release</div>
             </div>
           </div>
@@ -235,35 +248,55 @@
         <div></div>
       </div>
     </div>
-<a data-name="-1772634671%2FPackages%2F-865142711" anchor-label="com.example.arcana.data.local.entity" id="-1772634671%2FPackages%2F-865142711" data-filterable-set=":app/release"></a>
-    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/release" data-filterable-set=":app/release">
+<a data-name="-1772634671%2FPackages%2F1606452474" anchor-label="com.example.arcana.data.local.entity" id="-1772634671%2FPackages%2F1606452474" data-filterable-set=":app/main"></a>
+    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/main" data-filterable-set=":app/main">
       <div>
         <div class="main-subrow ">
           <div class=""><span class="inline-flex">
               <div><a href="-arcana -android/com.example.arcana.data.local.entity/index.html">com.example.arcana.data.local.entity</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1772634671%2FPackages%2F-865142711"></span>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1772634671%2FPackages%2F1606452474"></span>
                 <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
               </span></span></div>
           <div class="pull-right platform-tags--wrapper">
             <div class="platform-tags no-gutters">
-              <div class="platform-tag jvm-like">release</div>
+              <div class="platform-tag jvm-like">androidJvm</div>
             </div>
           </div>
         </div>
         <div></div>
       </div>
     </div>
-<a data-name="-1609430201%2FPackages%2F-865142711" anchor-label="com.example.arcana.data.network" id="-1609430201%2FPackages%2F-865142711" data-filterable-set=":app/release"></a>
-    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/release" data-filterable-set=":app/release">
+<a data-name="1365252674%2FPackages%2F1606452474" anchor-label="com.example.arcana.data.model" id="1365252674%2FPackages%2F1606452474" data-filterable-set=":app/main"></a>
+    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/main" data-filterable-set=":app/main">
+      <div>
+        <div class="main-subrow ">
+          <div class=""><span class="inline-flex">
+              <div><a href="-arcana -android/com.example.arcana.data.model/index.html">com.example.arcana.data.model</a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1365252674%2FPackages%2F1606452474"></span>
+                <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+              </span></span></div>
+          <div class="pull-right platform-tags--wrapper">
+            <div class="platform-tags no-gutters">
+              <div class="platform-tag jvm-like">androidJvm</div>
+            </div>
+          </div>
+        </div>
+        <div></div>
+      </div>
+    </div>
+<a data-name="-1609430201%2FPackages%2F-476713956" anchor-label="com.example.arcana.data.network" id="-1609430201%2FPackages%2F-476713956" data-filterable-set=":app/debug,:app/main,:app/release"></a>
+    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/debug,:app/main,:app/release" data-filterable-set=":app/debug,:app/main,:app/release">
       <div>
         <div class="main-subrow ">
           <div class=""><span class="inline-flex">
               <div><a href="-arcana -android/com.example.arcana.data.network/index.html">com.example.arcana.data.network</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1609430201%2FPackages%2F-865142711"></span>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1609430201%2FPackages%2F-476713956"></span>
                 <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
               </span></span></div>
           <div class="pull-right platform-tags--wrapper">
             <div class="platform-tags no-gutters">
+              <div class="platform-tag jvm-like">androidJvm</div>
+              <div class="platform-tag jvm-like">debug</div>
               <div class="platform-tag jvm-like">release</div>
             </div>
           </div>
@@ -271,17 +304,19 @@
         <div></div>
       </div>
     </div>
-<a data-name="1891597585%2FPackages%2F-865142711" anchor-label="com.example.arcana.data.remote" id="1891597585%2FPackages%2F-865142711" data-filterable-set=":app/release"></a>
-    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/release" data-filterable-set=":app/release">
+<a data-name="1891597585%2FPackages%2F-476713956" anchor-label="com.example.arcana.data.remote" id="1891597585%2FPackages%2F-476713956" data-filterable-set=":app/debug,:app/main,:app/release"></a>
+    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/debug,:app/main,:app/release" data-filterable-set=":app/debug,:app/main,:app/release">
       <div>
         <div class="main-subrow ">
           <div class=""><span class="inline-flex">
               <div><a href="-arcana -android/com.example.arcana.data.remote/index.html">com.example.arcana.data.remote</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1891597585%2FPackages%2F-865142711"></span>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1891597585%2FPackages%2F-476713956"></span>
                 <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
               </span></span></div>
           <div class="pull-right platform-tags--wrapper">
             <div class="platform-tags no-gutters">
+              <div class="platform-tag jvm-like">androidJvm</div>
+              <div class="platform-tag jvm-like">debug</div>
               <div class="platform-tag jvm-like">release</div>
             </div>
           </div>
@@ -289,17 +324,19 @@
         <div></div>
       </div>
     </div>
-<a data-name="-1268533027%2FPackages%2F-865142711" anchor-label="com.example.arcana.data.repository.impl" id="-1268533027%2FPackages%2F-865142711" data-filterable-set=":app/release"></a>
-    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/release" data-filterable-set=":app/release">
+<a data-name="1750992533%2FPackages%2F-476713956" anchor-label="com.example.arcana.data.repository" id="1750992533%2FPackages%2F-476713956" data-filterable-set=":app/debug,:app/main,:app/release"></a>
+    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/debug,:app/main,:app/release" data-filterable-set=":app/debug,:app/main,:app/release">
       <div>
         <div class="main-subrow ">
           <div class=""><span class="inline-flex">
-              <div><a href="-arcana -android/com.example.arcana.data.repository.impl/index.html">com.example.arcana.data.repository.impl</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1268533027%2FPackages%2F-865142711"></span>
+              <div><a href="-arcana -android/com.example.arcana.data.repository/index.html">com.example.arcana.data.repository</a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1750992533%2FPackages%2F-476713956"></span>
                 <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
               </span></span></div>
           <div class="pull-right platform-tags--wrapper">
             <div class="platform-tags no-gutters">
+              <div class="platform-tag jvm-like">androidJvm</div>
+              <div class="platform-tag jvm-like">debug</div>
               <div class="platform-tag jvm-like">release</div>
             </div>
           </div>
@@ -307,17 +344,19 @@
         <div></div>
       </div>
     </div>
-<a data-name="365347401%2FPackages%2F-865142711" anchor-label="com.example.arcana.data.worker" id="365347401%2FPackages%2F-865142711" data-filterable-set=":app/release"></a>
-    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/release" data-filterable-set=":app/release">
+<a data-name="365347401%2FPackages%2F-476713956" anchor-label="com.example.arcana.data.worker" id="365347401%2FPackages%2F-476713956" data-filterable-set=":app/debug,:app/main,:app/release"></a>
+    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/debug,:app/main,:app/release" data-filterable-set=":app/debug,:app/main,:app/release">
       <div>
         <div class="main-subrow ">
           <div class=""><span class="inline-flex">
               <div><a href="-arcana -android/com.example.arcana.data.worker/index.html">com.example.arcana.data.worker</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="365347401%2FPackages%2F-865142711"></span>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="365347401%2FPackages%2F-476713956"></span>
                 <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
               </span></span></div>
           <div class="pull-right platform-tags--wrapper">
             <div class="platform-tags no-gutters">
+              <div class="platform-tag jvm-like">androidJvm</div>
+              <div class="platform-tag jvm-like">debug</div>
               <div class="platform-tag jvm-like">release</div>
             </div>
           </div>
@@ -325,17 +364,19 @@
         <div></div>
       </div>
     </div>
-<a data-name="-536045086%2FPackages%2F-865142711" anchor-label="com.example.arcana.di" id="-536045086%2FPackages%2F-865142711" data-filterable-set=":app/release"></a>
-    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/release" data-filterable-set=":app/release">
+<a data-name="-536045086%2FPackages%2F-476713956" anchor-label="com.example.arcana.di" id="-536045086%2FPackages%2F-476713956" data-filterable-set=":app/debug,:app/main,:app/release"></a>
+    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/debug,:app/main,:app/release" data-filterable-set=":app/debug,:app/main,:app/release">
       <div>
         <div class="main-subrow ">
           <div class=""><span class="inline-flex">
               <div><a href="-arcana -android/com.example.arcana.di/index.html">com.example.arcana.di</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-536045086%2FPackages%2F-865142711"></span>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-536045086%2FPackages%2F-476713956"></span>
                 <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
               </span></span></div>
           <div class="pull-right platform-tags--wrapper">
             <div class="platform-tags no-gutters">
+              <div class="platform-tag jvm-like">androidJvm</div>
+              <div class="platform-tag jvm-like">debug</div>
               <div class="platform-tag jvm-like">release</div>
             </div>
           </div>
@@ -343,53 +384,37 @@
         <div></div>
       </div>
     </div>
-<a data-name="-100952932%2FPackages%2F-865142711" anchor-label="com.example.arcana.domain.model" id="-100952932%2FPackages%2F-865142711" data-filterable-set=":app/release"></a>
-    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/release" data-filterable-set=":app/release">
+<a data-name="-100952932%2FPackages%2F1606452474" anchor-label="com.example.arcana.domain.model" id="-100952932%2FPackages%2F1606452474" data-filterable-set=":app/main"></a>
+    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/main" data-filterable-set=":app/main">
       <div>
         <div class="main-subrow ">
           <div class=""><span class="inline-flex">
               <div><a href="-arcana -android/com.example.arcana.domain.model/index.html">com.example.arcana.domain.model</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-100952932%2FPackages%2F-865142711"></span>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-100952932%2FPackages%2F1606452474"></span>
                 <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
               </span></span></div>
           <div class="pull-right platform-tags--wrapper">
             <div class="platform-tags no-gutters">
-              <div class="platform-tag jvm-like">release</div>
+              <div class="platform-tag jvm-like">androidJvm</div>
             </div>
           </div>
         </div>
         <div></div>
       </div>
     </div>
-<a data-name="-1317866373%2FPackages%2F-865142711" anchor-label="com.example.arcana.domain.repository" id="-1317866373%2FPackages%2F-865142711" data-filterable-set=":app/release"></a>
-    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/release" data-filterable-set=":app/release">
-      <div>
-        <div class="main-subrow ">
-          <div class=""><span class="inline-flex">
-              <div><a href="-arcana -android/com.example.arcana.domain.repository/index.html">com.example.arcana.domain.repository</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1317866373%2FPackages%2F-865142711"></span>
-                <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-              </span></span></div>
-          <div class="pull-right platform-tags--wrapper">
-            <div class="platform-tags no-gutters">
-              <div class="platform-tag jvm-like">release</div>
-            </div>
-          </div>
-        </div>
-        <div></div>
-      </div>
-    </div>
-<a data-name="1852545256%2FPackages%2F-865142711" anchor-label="com.example.arcana.domain.service" id="1852545256%2FPackages%2F-865142711" data-filterable-set=":app/release"></a>
-    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/release" data-filterable-set=":app/release">
+<a data-name="1852545256%2FPackages%2F-476713956" anchor-label="com.example.arcana.domain.service" id="1852545256%2FPackages%2F-476713956" data-filterable-set=":app/debug,:app/main,:app/release"></a>
+    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/debug,:app/main,:app/release" data-filterable-set=":app/debug,:app/main,:app/release">
       <div>
         <div class="main-subrow ">
           <div class=""><span class="inline-flex">
               <div><a href="-arcana -android/com.example.arcana.domain.service/index.html">com.example.arcana.domain.service</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1852545256%2FPackages%2F-865142711"></span>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1852545256%2FPackages%2F-476713956"></span>
                 <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
               </span></span></div>
           <div class="pull-right platform-tags--wrapper">
             <div class="platform-tags no-gutters">
+              <div class="platform-tag jvm-like">androidJvm</div>
+              <div class="platform-tag jvm-like">debug</div>
               <div class="platform-tag jvm-like">release</div>
             </div>
           </div>
@@ -397,35 +422,19 @@
         <div></div>
       </div>
     </div>
-<a data-name="530817642%2FPackages%2F-865142711" anchor-label="com.example.arcana.domain.service.impl" id="530817642%2FPackages%2F-865142711" data-filterable-set=":app/release"></a>
-    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/release" data-filterable-set=":app/release">
-      <div>
-        <div class="main-subrow ">
-          <div class=""><span class="inline-flex">
-              <div><a href="-arcana -android/com.example.arcana.domain.service.impl/index.html">com.example.arcana.domain.service.impl</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="530817642%2FPackages%2F-865142711"></span>
-                <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-              </span></span></div>
-          <div class="pull-right platform-tags--wrapper">
-            <div class="platform-tags no-gutters">
-              <div class="platform-tag jvm-like">release</div>
-            </div>
-          </div>
-        </div>
-        <div></div>
-      </div>
-    </div>
-<a data-name="479671530%2FPackages%2F-865142711" anchor-label="com.example.arcana.domain.validation" id="479671530%2FPackages%2F-865142711" data-filterable-set=":app/release"></a>
-    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/release" data-filterable-set=":app/release">
+<a data-name="479671530%2FPackages%2F-476713956" anchor-label="com.example.arcana.domain.validation" id="479671530%2FPackages%2F-476713956" data-filterable-set=":app/debug,:app/main,:app/release"></a>
+    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/debug,:app/main,:app/release" data-filterable-set=":app/debug,:app/main,:app/release">
       <div>
         <div class="main-subrow ">
           <div class=""><span class="inline-flex">
               <div><a href="-arcana -android/com.example.arcana.domain.validation/index.html">com.example.arcana.domain.validation</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="479671530%2FPackages%2F-865142711"></span>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="479671530%2FPackages%2F-476713956"></span>
                 <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
               </span></span></div>
           <div class="pull-right platform-tags--wrapper">
             <div class="platform-tags no-gutters">
+              <div class="platform-tag jvm-like">androidJvm</div>
+              <div class="platform-tag jvm-like">debug</div>
               <div class="platform-tag jvm-like">release</div>
             </div>
           </div>
@@ -433,35 +442,37 @@
         <div></div>
       </div>
     </div>
-<a data-name="-1693900054%2FPackages%2F-865142711" anchor-label="com.example.arcana.nav" id="-1693900054%2FPackages%2F-865142711" data-filterable-set=":app/release"></a>
-    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/release" data-filterable-set=":app/release">
+<a data-name="-1693900054%2FPackages%2F1606452474" anchor-label="com.example.arcana.nav" id="-1693900054%2FPackages%2F1606452474" data-filterable-set=":app/main"></a>
+    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/main" data-filterable-set=":app/main">
       <div>
         <div class="main-subrow ">
           <div class=""><span class="inline-flex">
               <div><a href="-arcana -android/com.example.arcana.nav/index.html">com.example.arcana.nav</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1693900054%2FPackages%2F-865142711"></span>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1693900054%2FPackages%2F1606452474"></span>
                 <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
               </span></span></div>
           <div class="pull-right platform-tags--wrapper">
             <div class="platform-tags no-gutters">
-              <div class="platform-tag jvm-like">release</div>
+              <div class="platform-tag jvm-like">androidJvm</div>
             </div>
           </div>
         </div>
         <div></div>
       </div>
     </div>
-<a data-name="1146574264%2FPackages%2F-865142711" anchor-label="com.example.arcana.sync" id="1146574264%2FPackages%2F-865142711" data-filterable-set=":app/release"></a>
-    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/release" data-filterable-set=":app/release">
+<a data-name="1146574264%2FPackages%2F-476713956" anchor-label="com.example.arcana.sync" id="1146574264%2FPackages%2F-476713956" data-filterable-set=":app/debug,:app/main,:app/release"></a>
+    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/debug,:app/main,:app/release" data-filterable-set=":app/debug,:app/main,:app/release">
       <div>
         <div class="main-subrow ">
           <div class=""><span class="inline-flex">
               <div><a href="-arcana -android/com.example.arcana.sync/index.html">com.example.arcana.sync</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1146574264%2FPackages%2F-865142711"></span>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1146574264%2FPackages%2F-476713956"></span>
                 <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
               </span></span></div>
           <div class="pull-right platform-tags--wrapper">
             <div class="platform-tags no-gutters">
+              <div class="platform-tag jvm-like">androidJvm</div>
+              <div class="platform-tag jvm-like">debug</div>
               <div class="platform-tag jvm-like">release</div>
             </div>
           </div>
@@ -469,17 +480,19 @@
         <div></div>
       </div>
     </div>
-<a data-name="679442570%2FPackages%2F-865142711" anchor-label="com.example.arcana.ui.screens" id="679442570%2FPackages%2F-865142711" data-filterable-set=":app/release"></a>
-    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/release" data-filterable-set=":app/release">
+<a data-name="679442570%2FPackages%2F-476713956" anchor-label="com.example.arcana.ui.screens" id="679442570%2FPackages%2F-476713956" data-filterable-set=":app/debug,:app/main,:app/release"></a>
+    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/debug,:app/main,:app/release" data-filterable-set=":app/debug,:app/main,:app/release">
       <div>
         <div class="main-subrow ">
           <div class=""><span class="inline-flex">
               <div><a href="-arcana -android/com.example.arcana.ui.screens/index.html">com.example.arcana.ui.screens</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="679442570%2FPackages%2F-865142711"></span>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="679442570%2FPackages%2F-476713956"></span>
                 <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
               </span></span></div>
           <div class="pull-right platform-tags--wrapper">
             <div class="platform-tags no-gutters">
+              <div class="platform-tag jvm-like">androidJvm</div>
+              <div class="platform-tag jvm-like">debug</div>
               <div class="platform-tag jvm-like">release</div>
             </div>
           </div>
@@ -487,35 +500,36 @@
         <div></div>
       </div>
     </div>
-<a data-name="590395020%2FPackages%2F-865142711" anchor-label="com.example.arcana.ui.theme" id="590395020%2FPackages%2F-865142711" data-filterable-set=":app/release"></a>
-    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/release" data-filterable-set=":app/release">
+<a data-name="590395020%2FPackages%2F1606452474" anchor-label="com.example.arcana.ui.theme" id="590395020%2FPackages%2F1606452474" data-filterable-set=":app/main"></a>
+    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/main" data-filterable-set=":app/main">
       <div>
         <div class="main-subrow ">
           <div class=""><span class="inline-flex">
               <div><a href="-arcana -android/com.example.arcana.ui.theme/index.html">com.example.arcana.ui.theme</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="590395020%2FPackages%2F-865142711"></span>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="590395020%2FPackages%2F1606452474"></span>
                 <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
               </span></span></div>
           <div class="pull-right platform-tags--wrapper">
             <div class="platform-tags no-gutters">
-              <div class="platform-tag jvm-like">release</div>
+              <div class="platform-tag jvm-like">androidJvm</div>
             </div>
           </div>
         </div>
         <div></div>
       </div>
     </div>
-<a data-name="-2005797714%2FPackages%2F-865142711" anchor-label="dagger.hilt.internal.aggregatedroot.codegen" id="-2005797714%2FPackages%2F-865142711" data-filterable-set=":app/release"></a>
-    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/release" data-filterable-set=":app/release">
+<a data-name="-2005797714%2FPackages%2F-19934098" anchor-label="dagger.hilt.internal.aggregatedroot.codegen" id="-2005797714%2FPackages%2F-19934098" data-filterable-set=":app/debug,:app/release"></a>
+    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/debug,:app/release" data-filterable-set=":app/debug,:app/release">
       <div>
         <div class="main-subrow ">
           <div class=""><span class="inline-flex">
               <div><a href="-arcana -android/dagger.hilt.internal.aggregatedroot.codegen/index.html">dagger.hilt.internal.aggregatedroot.codegen</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-2005797714%2FPackages%2F-865142711"></span>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-2005797714%2FPackages%2F-19934098"></span>
                 <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
               </span></span></div>
           <div class="pull-right platform-tags--wrapper">
             <div class="platform-tags no-gutters">
+              <div class="platform-tag jvm-like">debug</div>
               <div class="platform-tag jvm-like">release</div>
             </div>
           </div>
@@ -523,17 +537,18 @@
         <div></div>
       </div>
     </div>
-<a data-name="747026602%2FPackages%2F-865142711" anchor-label="hilt_aggregated_deps" id="747026602%2FPackages%2F-865142711" data-filterable-set=":app/release"></a>
-    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/release" data-filterable-set=":app/release">
+<a data-name="747026602%2FPackages%2F-19934098" anchor-label="hilt_aggregated_deps" id="747026602%2FPackages%2F-19934098" data-filterable-set=":app/debug,:app/release"></a>
+    <div class="table-row table-row_platform-tagged" data-filterable-current=":app/debug,:app/release" data-filterable-set=":app/debug,:app/release">
       <div>
         <div class="main-subrow ">
           <div class=""><span class="inline-flex">
               <div><a href="-arcana -android/hilt_aggregated_deps/index.html">hilt_aggregated_deps</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="747026602%2FPackages%2F-865142711"></span>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="747026602%2FPackages%2F-19934098"></span>
                 <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
               </span></span></div>
           <div class="pull-right platform-tags--wrapper">
             <div class="platform-tags no-gutters">
+              <div class="platform-tag jvm-like">debug</div>
               <div class="platform-tag jvm-like">release</div>
             </div>
           </div>
@@ -552,7 +567,7 @@
                     <a class="footer--link footer--link_external" href="https://github.com/Kotlin/dokka">
                         Dokka
                     </a>
-                    <div>© 2026 Copyright</div>
+                    <div>© 2025 Copyright</div>
                 </div>
             </div>
         </div>
