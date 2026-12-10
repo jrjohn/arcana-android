@@ -1,6 +1,6 @@
 # Arcana Android
 
-> A modern Android application demonstrating **Clean Architecture**, **Offline-First** design, and **AOP Analytics** with Jetpack Compose.
+> A modern Android application demonstrating **Clean Architecture**, **Offline-First** design, and **Analytics** with Jetpack Compose.
 
 [![Architecture Rating](.github/badges/architecture-rating-9-2-10-gold-svg-14cd4a12.svg)](#-architecture-evaluation)
 [![Grade](.github/badges/grade-a-success-svg-d6d750cf.svg)](#-architecture-evaluation)
@@ -52,7 +52,7 @@ This application demonstrates **production-grade architecture** that exceeds 90%
 - ✅ **Multi-Level Caching** (in-memory StateFlow + LRU + disk)
 - ✅ **Optimistic Updates** for instant UI feedback
 - ✅ **Clean Architecture** with strict layer separation
-- ✅ **Comprehensive Analytics** with AOP and persistence
+- ✅ **Analytics** with persistence and batch upload
 - ✅ **Sophisticated Error Handling** with hierarchical error codes (E1000-E9999)
 - ✅ **Modern Stack** (Compose, Hilt, Flow, Room, Ktor)
 
@@ -64,7 +64,7 @@ This application demonstrates **production-grade architecture** that exceeds 90%
 | **Code Quality** | A+ | Clean, maintainable, well-documented |
 | **Offline Support** | A+ | Full offline-first with automatic sync |
 | **Performance** | A | Multi-level caching, optimistic updates |
-| **Testing** | A | 256/256 tests passing, 100% business logic coverage |
+| **Testing** | A | 975 unit tests passing (2026-12-10); coverage in SonarQube |
 | **Scalability** | A | Can handle 100K+ users with minor optimizations |
 | **Maintainability** | A+ | Easy to modify and extend |
 | **Modern Practices** | A+ | Latest Android best practices |
@@ -156,13 +156,7 @@ updateUser(user)
 
 ## 🎯 Highlights
 
-### 🚀 Latest Features
-
-- **📊 Interactive HTML Architecture Reports** - Beautiful, auto-generated reports on every build with comprehensive metrics, compliance checks, and recommendations
-- **🔍 Automated Architecture Verification** - Built-in verification plugin that checks ViewModel patterns, layer dependencies, and architectural rules
-- **📝 Zero-Touch Documentation** - API docs and architecture reports automatically generated and copied to `docs/` on every build
-- **✅ Abstract Base Class Detection** - Smart verification that excludes abstract ViewModels from pattern compliance checks
-- **🎨 Modern Purple Gradient Theme** - Professional HTML reports with responsive design and interactive elements
+- See [Features](#-features) below — every item there is checked against code and tests by arch-qube `readme-claims` ([docs/readme-claims.yaml](docs/readme-claims.yaml)).
 
 ---
 
@@ -171,23 +165,22 @@ updateUser(user)
 ### Core Functionality
 - ✅ **User Management** - Create, Read, Update, Delete operations
 - ✅ **Offline-First** - Full functionality without internet connection
-- ✅ **Auto-Sync** - Background synchronization when online
+- ✅ **Sync on demand** - Offline changes are queued and pushed to the server when the user triggers a sync
 - ✅ **Smart Caching** - LRU cache with TTL for optimal performance
 - ✅ **Pagination** - Efficient data loading with page navigation
 - ✅ **Real-time Updates** - Reactive UI with Kotlin Flows
 
 ### Advanced Features
-- 📊 **AOP Analytics** - Comprehensive user behavior tracking
-- 🔍 **Architecture Verification** - Automated verification plugin with HTML reports
-- 🔄 **Background Sync** - WorkManager-powered automatic sync
+- 📊 **Analytics** - Screen, action and performance tracking with offline persistence and batch upload
+- 🔍 **Architecture Verification Plugin** (Experimental) - the Gradle plugin in `buildSrc/` runs on every build and writes an HTML report, but its YAML rule globs (`**/*.kt`) currently match no source files, so the rules are not enforced; architecture is enforced in CI by [arch-qube](https://github.com/jrjohn/arcana-arch-qube)
+- 🔄 **Periodic Background Sync** (Experimental) - `SyncManager.schedulePeriodicSync()` / `SyncWorker` (WorkManager) exist but nothing schedules them yet; sync currently runs only on demand
 - 📱 **Modern UI** - Beautiful Jetpack Compose interface with Arcana theme
 - ✅ **Input Validation** - Real-time form validation with user-friendly error messages
-- 🎯 **Type-Safe Navigation** - Compose Navigation
+- 🎯 **Navigation** - Compose Navigation with string routes and automatic screen-view analytics
 - 💾 **Persistent Storage** - Room Database
 - 🌐 **RESTful API** - Ktorfit + Ktor Client
-- 🧪 **Well-Tested** - 100% test coverage for business logic (256/256 tests passing)
 - 🏗️ **Input/Output Pattern** - Clean ViewModel architecture with structured events and state
-- 📝 **Auto-Generated Docs** - API documentation and architecture reports on every build
+- 📝 **Auto-Generated Docs** (Experimental) - Dokka is configured, but Dokka does not yet support AGP 9 (Kotlin/dokka#4256), so API-doc output is not verified in CI
 
 ---
 
@@ -275,7 +268,7 @@ class UserViewModel : AnalyticsViewModel(analyticsTracker) {
 
 📖 See [ViewModel Pattern Documentation](docs/VIEWMODEL_PATTERN.md) for detailed implementation.
 
-#### 3. **AOP Analytics**
+#### 3. **Analytics**
 ```kotlin
 @TrackScreen(AnalyticsScreens.HOME)
 class HomeViewModel : AnalyticsViewModel(analyticsTracker) {
@@ -358,7 +351,7 @@ View and edit online at [Mermaid Live](https://mermaid.live):
 
 This application implements **production-ready input validation** following Android's official [Compose validation guide](https://developer.android.com/develop/ui/compose/quick-guides/content/validate-input):
 
-### Key Features
+### How It Behaves
 
 #### ✨ Real-time Validation
 - Validation runs automatically as the user types
@@ -471,7 +464,7 @@ fun UserDialog(
 |----------|-----------|---------|
 | **Background Jobs** | WorkManager | Scheduled sync tasks |
 | **Navigation** | Navigation Compose | Type-safe navigation |
-| **Analytics** | Custom AOP System | Behavior tracking |
+| **Analytics** | Custom tracker + `@TrackScreen` | Behavior tracking |
 | **Logging** | Timber | Structured logging |
 
 ### Testing
@@ -643,7 +636,7 @@ arcana-android/
 │       ├── main/
 │       │   └── java/com/example/arcana/
 │       │       ├── core/                    # Cross-cutting concerns
-│       │       │   ├── analytics/          # AOP analytics system
+│       │       │   ├── analytics/          # analytics system
 │       │       │   └── common/             # Utilities, DI
 │       │       │
 │       │       ├── data/                    # Data layer
@@ -694,7 +687,7 @@ arcana-android/
 | Directory | Purpose |
 |-----------|---------|
 | `buildSrc/` | Custom Gradle plugins for architecture verification |
-| `core/analytics/` | AOP-based analytics system with annotations |
+| `core/analytics/` | analytics system (`@TrackScreen` + extension helpers) |
 | `data/repository/` | Offline-first repository with caching |
 | `data/local/` | Room database and DAOs |
 | `data/remote/` | Ktorfit API services |
@@ -769,65 +762,16 @@ Every build automatically generates and copies documentation to the project docs
 
 ## 🧪 Testing
 
-### Test Coverage: 100% for Business Logic ✅
+### Test Suite
 
-The project has comprehensive test coverage across all layers with **256/256 tests passing**:
+`./gradlew testDebugUnitTest` runs **975 JVM unit tests, 0 failures** (measured 2026-12-10 on `main` + this README update).
+Coverage is reported by JaCoCo (`createDebugUnitTestCoverageReport`) and imported into
+[SonarQube](https://arcana.boo/sonarqube/dashboard?id=android-app); see the dashboard for the current figure rather than a number frozen here.
 
-```bash
-# Run all tests
-./gradlew test
-
-# Test Results Summary:
-# ✅ Total Tests: 256
-# ✅ Passing: 256 (100%)
-# ❌ Failed: 0
-# ⏭️  Skipped: 0
-```
-
-### Test Structure
-
-```
-src/test/
-├── core/common/
-│   ├── AppErrorTest.kt                       # Error handling tests (52 tests)
-│   └── RetryPolicyTest.kt                    # Retry mechanism tests (26 tests)
-├── data/repository/
-│   └── OfflineFirstDataRepositoryTest.kt     # Repository tests
-├── domain/
-│   ├── model/
-│   │   └── EmailAddressTest.kt               # Email validation tests (43 tests)
-│   ├── service/
-│   │   └── UserServiceImplTest.kt            # Service tests
-│   └── validation/
-│       └── UserValidatorTest.kt              # Input validation tests (36 tests)
-└── ui/screens/
-    ├── UserScreenTest.kt                      # UI state tests
-    └── UserViewModelTest.kt                   # ViewModel tests
-```
-
-### Testing Highlights
-
-- ✅ **Validation Tests** - 100% coverage for UserValidator (36 tests) and EmailAddress (43 tests)
-- ✅ **Error Handling Tests** - Comprehensive AppError testing (52 tests)
-- ✅ **Retry Policy Tests** - Exponential backoff and network error handling (26 tests)
-- ✅ **Repository Tests** - Offline-first sync with mocked dependencies
-- ✅ **Service Tests** - Business logic validation with proper error handling
-- ✅ **ViewModel Tests** - UI state and event handling with Flow testing
-- ✅ **Flow Testing** - Using Turbine for Flow assertions
-- ✅ **Coroutine Testing** - Proper async test handling with runTest
-
-### Test Categories
-
-| Category | Tests | Status | Coverage |
-|----------|-------|--------|----------|
-| **Domain Validation** | 79 | ✅ All Passing | 100% |
-| **Error Handling** | 52 | ✅ All Passing | 100% |
-| **Retry Policy** | 26 | ✅ All Passing | 100% |
-| **UI Layer** | 49 | ✅ All Passing | 100% |
-| **Service Layer** | 25 | ✅ All Passing | 100% |
-| **Repository Layer** | 25 | ✅ All Passing | 100% |
-
-**Total: 256 tests, 100% passing ✅**
+Tests live under `app/src/test/java/com/example/arcana/` mirroring the main source tree
+(`core/`, `data/`, `domain/`, `sync/`, `ui/`). Room DAOs are tested against a real in-memory
+database via Robolectric (`data/local/UserDaoRoomTest.kt`); there are no Compose UI
+(instrumented) tests yet.
 
 ---
 
@@ -876,16 +820,16 @@ maintenance agent's "definition of done" before a PR may merge.
 
 ## 📊 Analytics
 
-This app includes a **production-ready analytics system** using Aspect-Oriented Programming (AOP):
+This app includes a **production-ready analytics system** (screen tracking via `@TrackScreen`, everything else via extension helpers):
 
 ### Features
 
-- ✅ **Declarative Tracking** - Annotations for screen views and actions
-- ✅ **Automatic Performance Metrics** - Page load times, operation duration
+- ✅ **Screen Tracking** - `@TrackScreen` on a ViewModel plus `NavigationAnalyticsObserver` log screen views
+- 🧪 **Action/Performance/Error Annotations** (Experimental) - `@TrackAction`, `@TrackPerformance`, `@TrackError` are declared but nothing processes them yet; use the extension functions instead
+- ✅ **Performance Metrics** - `trackPerformance { }` helper records operation duration
 - ✅ **Error Tracking** - Comprehensive error logging with context
 - ✅ **Offline Support** - Events persisted locally, uploaded when online
 - ✅ **Batch Upload** - Efficient batch uploads every 6 hours
-- ✅ **Zero Boilerplate** - ~70% less analytics code
 
 ### Usage Example
 

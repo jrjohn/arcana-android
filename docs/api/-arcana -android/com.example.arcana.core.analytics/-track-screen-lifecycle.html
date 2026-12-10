@@ -19,7 +19,6 @@
         }
       }
     </script>
-<script type="text/javascript" src="https://unpkg.com/kotlin-playground@1/dist/playground.min.js" async="async"></script>
 <script type="text/javascript" src="../../scripts/sourceset_dependencies.js" async="async"></script>
 <link href="../../styles/style.css" rel="Stylesheet">
 <link href="../../styles/main.css" rel="Stylesheet">
@@ -48,7 +47,7 @@
         <div class="navigation-controls">
         <ul class="filter-section filter-section_loading" id="filter-section" aria-label="Target filter">
                 <button class="platform-tag platform-selector jvm-like" data-active="" aria-pressed="true"
-                        data-filter=":app/main">androidJvm</button>
+                        data-filter=":app/release">release</button>
             <div class="dropdown filter-section--dropdown" data-role="dropdown" id="filter-section-dropdown">
                 <button class="button button_dropdown filter-section--dropdown-toggle" role="combobox"
                         data-role="dropdown-toggle"
@@ -65,10 +64,10 @@
                     </div>
                         <li role="option" class="dropdown--option platform-selector-option jvm-like" tabindex="0">
                             <label class="checkbox">
-                                <input type="checkbox" class="checkbox--input" id=":app/main"
-                                       data-filter=":app/main"/>
+                                <input type="checkbox" class="checkbox--input" id=":app/release"
+                                       data-filter=":app/release"/>
                                 <span class="checkbox--icon"></span>
-                                androidJvm
+                                release
                             </label>
                         </li>
                 </ul>
@@ -104,14 +103,12 @@
         </nav>
         <div id="resizer" class="resizer" data-item-type="BAR"></div>
         <div id="main" data-item-type="SECTION" role="main">
-<div class="main-content" data-page-type="member" id="content" pageIds="Arcana Android::com.example.arcana.core.analytics//TrackScreenLifecycle/#kotlin.String#com.example.arcana.core.analytics.AnalyticsTracker#kotlin.Boolean#kotlin.Boolean/PointingToDeclaration//1606452474">
+<div class="main-content" data-page-type="member" id="content" pageIds="Arcana Android::com.example.arcana.core.analytics//TrackScreenLifecycle/#kotlin.String#com.example.arcana.core.analytics.AnalyticsTracker#kotlin.Boolean#kotlin.Boolean/PointingToDeclaration//-865142711">
   <div class="breadcrumbs"><a href="../../index.html">Arcana Android</a><span class="delimiter">/</span><a href="index.html">com.example.arcana.core.analytics</a><span class="delimiter">/</span><span class="current">TrackScreenLifecycle</span></div>
   <div class="cover ">
     <h1 class="cover"><span>Track</span><wbr></wbr><span>Screen</span><wbr></wbr><span><span>Lifecycle</span></span></h1>
   </div>
-  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
-    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":app/main" data-filterable-set=":app/main" data-active="" data-toggle=":app/main">androidJvm</button></div>
-<div class="content sourceset-dependent-content" data-active="" data-togglable=":app/main"><div class="symbol monospace"><div class="block"><div class="block"><span class="token annotation builtin">@</span><a href="https://developer.android.com/reference/kotlin/androidx/compose/runtime/Composable.html"><span class="token annotation builtin">Composable</span></a></div></div><span class="token keyword">fun </span><a href="-track-screen-lifecycle.html"><span class="token function">TrackScreenLifecycle</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">screenName<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter ">analyticsTracker<span class="token operator">: </span><a href="-analytics-tracker/index.html">AnalyticsTracker</a><span class="token punctuation">, </span></span><span class="parameter ">trackEntry<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token operator"> = </span><span class="token boolean">true</span><span class="token punctuation">, </span></span><span class="parameter ">trackExit<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token operator"> = </span><span class="token boolean">false</span></span></span><span class="token punctuation">)</span></div><p class="paragraph">Track screen exit when composable leaves composition</p><p class="paragraph">Usage:</p><div class="sample-container"><pre><code class="block lang-kotlin" theme="idea">@Composable<br>fun HomeScreen(analyticsTracker: AnalyticsTracker) {<br>    TrackScreenLifecycle(<br>        screenName = AnalyticsScreens.HOME,<br>        analyticsTracker = analyticsTracker<br>    )<br><br>    // ... screen content<br>}</code></pre><span class="copy-tooltip"><div class="copy-popup-wrapper popup-to-left"><span class="copy-popup-icon"></span><span>Content copied to clipboard</span></div><span class="copy-icon"></span></span></div></div>  </div>
+  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app/release"><div class="symbol monospace"><div class="block"><div class="block"><span class="token annotation builtin">@</span><a href="https://developer.android.com/reference/kotlin/androidx/compose/runtime/Composable.html"><span class="token annotation builtin">Composable</span></a></div></div><span class="token keyword">fun </span><a href="-track-screen-lifecycle.html"><span class="token function">TrackScreenLifecycle</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">screenName<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter ">analyticsTracker<span class="token operator">: </span><a href="-analytics-tracker/index.html">AnalyticsTracker</a><span class="token punctuation">, </span></span><span class="parameter ">trackEntry<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token operator"> = </span><span class="token boolean">true</span><span class="token punctuation">, </span></span><span class="parameter ">trackExit<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token operator"> = </span><span class="token boolean">false</span></span></span><span class="token punctuation">)</span></div><p class="paragraph">Track screen exit when composable leaves composition</p><p class="paragraph">Usage:</p><div class="sample-container"><pre><code class="block lang-kotlin" theme="idea">@Composable<br>fun HomeScreen(analyticsTracker: AnalyticsTracker) {<br>    TrackScreenLifecycle(<br>        screenName = AnalyticsScreens.HOME,<br>        analyticsTracker = analyticsTracker<br>    )<br><br>    // ... screen content<br>}</code></pre><span class="copy-tooltip"><div class="copy-popup-wrapper popup-to-left"><span class="copy-popup-icon"></span><span>Content copied to clipboard</span></div><span class="copy-icon"></span></span></div></div></div>
 </div>
     <div class="footer">
         <div class="footer--container">
@@ -122,7 +119,7 @@
                     <a class="footer--link footer--link_external" href="https://github.com/Kotlin/dokka">
                         Dokka
                     </a>
-                    <div>© 2025 Copyright</div>
+                    <div>© 2026 Copyright</div>
                 </div>
             </div>
         </div>
