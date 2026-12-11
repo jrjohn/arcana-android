@@ -1,0 +1,174 @@
+# README claim -> wiring + tests ledger, checked by arch-qube rule `readme-claims` (#23).
+# Format: arcana-arch-qube docs/readme-claims.md. Re-verified against origin/main 2026-12-10.
+version: 1
+claims:
+  - id: user-crud
+    readme: "User Management** - Create, Read, Update, Delete"
+    wired:
+      - symbol: UserServiceImpl
+        from: app/src/main/java/com/example/arcana/di/ServiceModule.kt
+      - UserViewModel
+    tests:
+      - app/src/test/java/com/example/arcana/ui/screens/UserViewModelTest.kt
+      - app/src/test/java/com/example/arcana/domain/service/impl/UserServiceImplTest.kt
+  - id: offline-first
+    readme: "Offline-First** - Full functionality without internet"
+    wired:
+      - symbol: OfflineFirstDataRepository
+        from: app/src/main/java/com/example/arcana/di/RepositoryModule.kt
+    tests:
+      - app/src/test/java/com/example/arcana/data/repository/OfflineFirstDataRepositoryTest.kt
+  - id: sync-on-demand
+    readme: "Sync on demand** - Offline changes are queued"
+    wired:
+      - symbol: SyncManager
+        from: app/src/main/java/com/example/arcana/di/SyncModule.kt
+      - syncUsers
+    tests:
+      - app/src/test/java/com/example/arcana/sync/SyncManagerTest.kt
+  - id: periodic-background-sync
+    readme: "Periodic Background Sync** (Experimental)"
+    status: experimental
+    tests: []
+  - id: lru-ttl-cache
+    readme: "Smart Caching** - LRU cache with TTL"
+    wired:
+      - symbol: CachingDataRepository
+        from: app/src/main/java/com/example/arcana/di/RepositoryModule.kt
+    tests:
+      - app/src/test/java/com/example/arcana/domain/repository/impl/CachingDataRepositoryTest.kt
+      - app/src/test/java/com/example/arcana/domain/repository/impl/CacheInvalidationEventTest.kt
+  - id: pagination
+    readme: "Pagination** - Efficient data loading"
+    wired:
+      - symbol: LoadNextPage
+        from: app/src/main/java/com/example/arcana/ui/screens/UserScreen.kt
+    tests:
+      - app/src/test/java/com/example/arcana/ui/screens/UserViewModelTest.kt
+  - id: reactive-flows
+    readme: "Real-time Updates** - Reactive UI with Kotlin Flows"
+    wired:
+      - DataRepository
+    tests:
+      - app/src/test/java/com/example/arcana/ui/screens/UserViewModelTest.kt
+  - id: analytics
+    readme: "Analytics** - Screen, action and performance tracking"
+    wired:
+      - symbol: AnalyticsManager
+        from: app/src/main/java/com/example/arcana/MyApplication.kt
+      - PersistentAnalyticsTracker
+    tests:
+      - app/src/test/java/com/example/arcana/core/analytics/AnalyticsManagerTest.kt
+      - app/src/test/java/com/example/arcana/core/analytics/PersistentAnalyticsTrackerTest.kt
+      - app/src/test/java/com/example/arcana/data/worker/AnalyticsUploadWorkerTest.kt
+  - id: compose-ui
+    readme: "Modern UI** - Beautiful Jetpack Compose interface"
+    wired:
+      - symbol: NavGraph
+        from: app/src/main/java/com/example/arcana/MainActivity.kt
+    tests:
+      - app/src/test/java/com/example/arcana/ui/screens/UserScreenTest.kt
+  - id: input-validation
+    readme: "Input Validation** - Real-time form validation"
+    wired:
+      - symbol: UserValidator
+        from: app/src/main/java/com/example/arcana/di/DomainModule.kt
+    tests:
+      - app/src/test/java/com/example/arcana/domain/validation/UserValidatorTest.kt
+  - id: validation-name-rules
+    readme: "Required, max 100 chars"
+    wired:
+      - isValidName
+    tests:
+      - app/src/test/java/com/example/arcana/domain/validation/UserValidatorTest.kt
+  - id: validation-email-rules
+    readme: "Required, RFC-compliant format"
+    wired:
+      - UserValidator
+    tests:
+      - app/src/test/java/com/example/arcana/domain/model/EmailAddressTest.kt
+  - id: validation-avatar
+    readme: "Required selection"
+    wired:
+      - UserValidator
+    tests:
+      - app/src/test/java/com/example/arcana/domain/validation/UserValidatorTest.kt
+  - id: navigation
+    readme: "Navigation** - Compose Navigation with string routes"
+    wired:
+      - symbol: NavGraph
+        from: app/src/main/java/com/example/arcana/MainActivity.kt
+    tests:
+      - app/src/test/java/com/example/arcana/core/analytics/NavigationAnalyticsObserverTest.kt
+  - id: room
+    readme: "Persistent Storage** - Room Database"
+    wired:
+      - symbol: UserDao
+        from: app/src/main/java/com/example/arcana/di/DatabaseModule.kt
+    tests:
+      - app/src/test/java/com/example/arcana/data/local/UserDaoRoomTest.kt
+  - id: rest-api
+    readme: "RESTful API** - Ktorfit + Ktor Client"
+    wired:
+      - symbol: ApiService
+        from: app/src/main/java/com/example/arcana/di/NetworkModule.kt
+    tests:
+      - app/src/test/java/com/example/arcana/data/network/UserNetworkDataSourceTest.kt
+      - app/src/test/java/com/example/arcana/data/remote/JsonLoggingInterceptorTest.kt
+  - id: input-output-vm
+    readme: "Input/Output Pattern**"
+    wired:
+      - HomeViewModel
+      - UserViewModel
+    tests:
+      - app/src/test/java/com/example/arcana/ui/screens/HomeViewModelTest.kt
+  - id: arch-verification-plugin
+    readme: "Architecture Verification Plugin** (Experimental)"
+    status: experimental
+    tests: []
+  - id: auto-docs
+    readme: "Auto-Generated Docs** (Experimental)"
+    status: experimental
+    tests: []
+  - id: analytics-screen-tracking
+    readme: "Screen Tracking** - `@TrackScreen`"
+    wired:
+      - TrackScreen
+      - AnalyticsScreens
+    tests:
+      - app/src/test/java/com/example/arcana/core/analytics/NavigationAnalyticsObserverTest.kt
+      - app/src/test/java/com/example/arcana/core/analytics/AnalyticsViewModelTest.kt
+  - id: analytics-annotations
+    readme: "Action/Performance/Error Annotations** (Experimental)"
+    status: experimental
+    tests: []
+  - id: analytics-performance
+    readme: "Performance Metrics** - `trackPerformance { }`"
+    wired:
+      - AnalyticsViewModel   # trackPerformance lives here; `trackPerformance(...) {` call sites trip arch-qube's text-based definition match
+    tests:
+      - app/src/test/java/com/example/arcana/core/analytics/AnalyticsViewModelTest.kt
+  - id: analytics-errors
+    readme: "Error Tracking** - Comprehensive error logging"
+    wired:
+      - AppError
+    tests:
+      - app/src/test/java/com/example/arcana/core/common/AppErrorTest.kt
+      - app/src/test/java/com/example/arcana/core/analytics/AnalyticsExtensionsTest.kt
+  - id: analytics-offline
+    readme: "Offline Support** - Events persisted locally"
+    wired:
+      - symbol: PersistentAnalyticsTracker
+        from: app/src/main/java/com/example/arcana/di/AnalyticsModule.kt
+    tests:
+      - app/src/test/java/com/example/arcana/core/analytics/PersistentAnalyticsTrackerTest.kt
+  - id: analytics-batch-upload
+    readme: "Batch Upload** - Efficient batch uploads every 6 hours"
+    wired:
+      - symbol: AnalyticsUploadSchedulerImpl
+        from: app/src/main/java/com/example/arcana/di/AnalyticsModule.kt
+    tests:
+      - app/src/test/java/com/example/arcana/data/worker/AnalyticsUploadWorkerTest.kt
+non_features:
+  - readme: "See [Features](#-features) below"
+    reason: 導覽連結,不是功能

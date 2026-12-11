@@ -188,6 +188,8 @@ dependencies {
     testImplementation(libs.mockito.kotlin)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
     // AnnotationsTest uses kotlin.reflect.* APIs; without explicit
     // kotlin-reflect on the test classpath Kotlin emits 16 "Call uses
     // reflection API which is not found in compilation classpath" warnings.
