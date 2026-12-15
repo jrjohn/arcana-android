@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.13](https://github.com/jrjohn/arcana-android/compare/v1.3.12...v1.3.13) (2026-12-11)
+
+
+### Bug Fixes
+
+* **deps:** update dependency jrjohn/arcana-arch-qube to v0.7.2 ([#195](https://github.com/jrjohn/arcana-android/issues/195)) ([f5b5b3b](https://github.com/jrjohn/arcana-android/commit/f5b5b3b7db07e352cb6e1486ea318e5e712df4e9))
+* **deps:** update gradle to v9.9.4 ([#197](https://github.com/jrjohn/arcana-android/issues/197)) ([4c274c4](https://github.com/jrjohn/arcana-android/commit/4c274c48f63d80300def8d0e233efd6efbdbdd17))
+
 ## [1.3.12](https://github.com/jrjohn/arcana-android/compare/v1.3.11...v1.3.12) (2026-12-09)
 
 
