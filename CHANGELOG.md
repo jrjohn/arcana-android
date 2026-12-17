@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.16](https://github.com/jrjohn/arcana-android/compare/v1.3.15...v1.3.16) (2026-12-17)
+
+
+### Bug Fixes
+
+* **deps:** update ktor monorepo to v3.6.3 ([#202](https://github.com/jrjohn/arcana-android/issues/202)) ([309aaee](https://github.com/jrjohn/arcana-android/commit/309aaee09a1f1791197e41b598a1d67706297397))
+
 ## [1.3.15](https://github.com/jrjohn/arcana-android/compare/v1.3.14...v1.3.15) (2026-12-17)
 
 
