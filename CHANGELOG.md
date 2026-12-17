@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.15](https://github.com/jrjohn/arcana-android/compare/v1.3.14...v1.3.15) (2026-12-17)
+
+
+### Bug Fixes
+
+* **deps:** update dependency com.google.devtools.ksp to v2.3.16 ([#200](https://github.com/jrjohn/arcana-android/issues/200)) ([fa4a8e1](https://github.com/jrjohn/arcana-android/commit/fa4a8e18eb63ed55bd9e81cc2e759054e595b338))
+
 ## [1.3.14](https://github.com/jrjohn/arcana-android/compare/v1.3.13...v1.3.14) (2026-12-15)
 
 
