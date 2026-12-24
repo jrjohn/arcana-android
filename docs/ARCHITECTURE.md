@@ -261,7 +261,7 @@ Batched (up to 100 events)
     ↓
 WorkManager (Every 6 hours)
     ↓
-Upload to Analytics API
+Upload to Analytics API (your endpoint; the demo API has none)
     ↓
 Mark as Uploaded & Cleanup
 ```

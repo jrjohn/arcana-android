@@ -169,12 +169,14 @@ claims:
     tests:
       - app/src/test/java/com/example/arcana/core/analytics/PersistentAnalyticsTrackerTest.kt
   - id: analytics-batch-upload
-    readme: "Batch Upload** - Efficient batch uploads every 6 hours"
+    readme: "Batch Upload** - every 6 hours `AnalyticsUploadWorker` posts pending events"
     wired:
       - symbol: AnalyticsUploadSchedulerImpl
         from: app/src/main/java/com/example/arcana/di/AnalyticsModule.kt
+      - AnalyticsUploadWorker
     tests:
       - app/src/test/java/com/example/arcana/data/worker/AnalyticsUploadWorkerTest.kt
+      - app/src/test/java/com/example/arcana/AnalyticsUploadOnAppStartTest.kt
 non_features:
   - readme: "See [Features](#-features) below"
     reason: 導覽連結,不是功能
