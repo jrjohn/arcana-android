@@ -27,9 +27,15 @@ claims:
     tests:
       - app/src/test/java/com/example/arcana/sync/SyncManagerTest.kt
   - id: periodic-background-sync
-    readme: "Periodic Background Sync** (Experimental)"
-    status: experimental
-    tests: []
+    readme: "Periodic Background Sync** - app start schedules one unique WorkManager job"
+    wired:
+      - symbol: schedulePeriodicSync
+        from: app/src/main/java/com/example/arcana/MyApplication.kt
+      - SyncWorker
+    tests:
+      - app/src/test/java/com/example/arcana/PeriodicSyncOnAppStartTest.kt
+      - app/src/test/java/com/example/arcana/sync/SyncWorkerWiringTest.kt
+      - app/src/test/java/com/example/arcana/data/repository/OfflineFirstDataRepositoryTest.kt
   - id: lru-ttl-cache
     readme: "Smart Caching** - LRU cache with TTL"
     wired:

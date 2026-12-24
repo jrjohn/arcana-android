@@ -1,15 +1,51 @@
 package com.example.arcana.sync
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import org.mockito.kotlin.mock
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * Tests for SyncManager companion constants and Syncable/Synchronizer interfaces.
- * Note: SyncManager constructor calls WorkManager.getInstance(context) which requires
- * Android runtime, so these tests cover constants and interface contracts.
+ * Tests for SyncManager.sync, its companion constants and the Syncable/Synchronizer interfaces.
+ * Scheduling needs WorkManager and is covered by PeriodicSyncOnAppStartTest.
  */
 class SyncManagerTest {
+
+    // ========== sync() ==========
+
+    private fun syncManager(vararg syncables: Syncable) = SyncManager(mock(), { linkedSetOf(*syncables) })
+
+    private fun syncable(block: () -> Boolean) = object : Syncable {
+        override suspend fun sync(): Boolean = block()
+    }
+
+    @Test
+    fun `sync succeeds when every component succeeds`() = runTest {
+        assertTrue(syncManager(syncable { true }, syncable { true }).sync())
+    }
+
+    @Test
+    fun `a throwing component fails the sync but the others still run`() = runTest {
+        var laterRan = false
+        val manager = syncManager(
+            syncable { error("server down") },
+            syncable { laterRan = true; true }
+        )
+
+        assertFalse(manager.sync())
+        assertTrue(laterRan)
+    }
+
+    @Test
+    fun `cancellation is not reported as a failed sync`() = runTest {
+        assertFailsWith<CancellationException> {
+            syncManager(syncable { throw CancellationException("stopped") }).sync()
+        }
+    }
 
     // ========== Syncable Interface Tests ==========
 

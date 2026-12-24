@@ -77,7 +77,8 @@ graph TB
 
     %% Sync Layer
     SyncManager -->|schedules| SyncWorker
-    SyncWorker -->|calls| Syncable
+    SyncWorker -->|runs sync| SyncManager
+    SyncManager -->|calls| Syncable
     CachingRepo -.implements.- Syncable
 
     %% DI

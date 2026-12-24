@@ -71,8 +71,7 @@ sequenceDiagram
 
     Note over User,EventBus: Background Sync
 
-    SyncWorker->>Service: syncUsers()
-    Service->>SyncManager: sync()
+    SyncWorker->>SyncManager: sync()
     SyncManager->>Cache: sync()
     Cache->>Offline: sync()
 

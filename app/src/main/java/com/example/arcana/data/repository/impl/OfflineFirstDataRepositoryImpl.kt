@@ -12,8 +12,10 @@ import com.example.arcana.domain.model.UserChange
 import com.example.arcana.data.network.UserNetworkDataSource
 import com.example.arcana.data.remote.CreateUserRequest
 import com.example.arcana.sync.Syncable
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,6 +23,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.util.UUID
 import javax.inject.Inject
@@ -143,7 +148,15 @@ class OfflineFirstDataRepository @Inject constructor(
         }
     }
 
-    override suspend fun sync(): Boolean {
+    /**
+     * Only one sync runs at a time. The background worker, a user-triggered sync and the sync after
+     * an online write can overlap; without this each would read the same queue and push it twice.
+     */
+    private val syncMutex = Mutex()
+
+    override suspend fun sync(): Boolean = syncMutex.withLock { syncLocked() }
+
+    private suspend fun syncLocked(): Boolean {
         if (!networkMonitor.isOnline.first()) {
             Timber.d("Sync skipped: Device is offline")
             return false
@@ -184,6 +197,8 @@ class OfflineFirstDataRepository @Inject constructor(
             cacheEventBus.emit(CacheInvalidationEvent.SyncCompleted)
 
             return true
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Timber.e(e, "Sync failed for DataRepository")
             return false
@@ -412,7 +427,7 @@ class OfflineFirstDataRepository @Inject constructor(
     private suspend fun processOfflineChanges() {
         val pendingChanges = userChangeDao.getAll()
         Timber.d("Processing ${pendingChanges.size} offline changes")
-        val processedIds = mutableListOf<Long>()
+        var processedCount = 0
 
         pendingChanges.forEach { change ->
             try {
@@ -442,14 +457,16 @@ class OfflineFirstDataRepository @Inject constructor(
                         Timber.d("Successfully processed DELETE for user ${change.userId}")
                     }
                 }
-                processedIds.add(change.id)
+                // Dequeue each change as soon as the server has it, even if this run is being stopped
+                // (WorkManager cancels the worker when the network drops), so it is not pushed again.
+                withContext(NonCancellable) { userChangeDao.delete(listOf(change.id)) }
+                processedCount++
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Timber.e(e, "Failed to process offline change: $change")
             }
         }
-        if (processedIds.isNotEmpty()) {
-            userChangeDao.delete(processedIds)
-            Timber.d("Deleted ${processedIds.size} processed offline changes from queue")
-        }
+        Timber.d("Pushed and dequeued $processedCount offline changes")
     }
 }

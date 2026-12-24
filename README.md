@@ -173,7 +173,7 @@ updateUser(user)
 ### Advanced Features
 - 📊 **Analytics** - Screen, action and performance tracking with offline persistence and batch upload
 - 🔍 **Architecture Verification Plugin** (Experimental) - the Gradle plugin in `buildSrc/` runs on every build and writes an HTML report, but its YAML rule globs (`**/*.kt`) currently match no source files, so the rules are not enforced; architecture is enforced in CI by [arch-qube](https://github.com/jrjohn/arcana-arch-qube)
-- 🔄 **Periodic Background Sync** (Experimental) - `SyncManager.schedulePeriodicSync()` / `SyncWorker` (WorkManager) exist but nothing schedules them yet; sync currently runs only on demand
+- 🔄 **Periodic Background Sync** - app start schedules one unique WorkManager job (`SyncWorker`) that syncs about every 15 minutes while the network is connected and the battery is not low; a failed run is retried up to 3 times with exponential backoff, then waits for the next interval
 - 📱 **Modern UI** - Beautiful Jetpack Compose interface with Arcana theme
 - ✅ **Input Validation** - Real-time form validation with user-friendly error messages
 - 🎯 **Navigation** - Compose Navigation with string routes and automatic screen-view analytics
