@@ -33,10 +33,9 @@ class SyncManager @Inject constructor(
     }
 
     override suspend fun sync(): Boolean {
-        Timber.d("SyncManager: Starting direct sync (bypassing WorkManager for manual sync)")
+        Timber.d("SyncManager: Starting sync")
 
-        // For manual sync requests, directly call all syncable components
-        // This ensures synchronous execution and avoids race conditions
+        // Shared by on-demand syncs, which call this directly, and by SyncWorker
         val syncables = syncablesProvider.get()
         Timber.d("SyncManager: Syncing ${syncables.size} components")
 
@@ -60,7 +59,7 @@ class SyncManager @Inject constructor(
             }
         }
 
-        Timber.d("SyncManager: Direct sync completed, overall success: $allSuccessful")
+        Timber.d("SyncManager: Sync completed, overall success: $allSuccessful")
         return allSuccessful
     }
 
