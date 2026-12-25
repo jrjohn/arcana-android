@@ -223,7 +223,7 @@ CREATE TABLE analytics_events (
 The `AnalyticsUploadWorker` handles batch uploads:
 
 - **Frequency**: Every 6 hours
-- **Batch Size**: 100 events per upload; a run uploads all pending batches
+- **Batch Size**: 100 events per upload; a run uploads up to 50 pending batches
 - **Temporary failures** (offline, timeout, 408, 429, 5xx): retried up to 3 times with exponential backoff, then at the next interval
 - **Permanent failures** (other HTTP errors, rejected or undecodable events): counted per event, deleted after 5 attempts
 - **Storage limit**: the newest 5,000 events

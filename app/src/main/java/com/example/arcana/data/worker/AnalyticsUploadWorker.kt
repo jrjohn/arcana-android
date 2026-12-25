@@ -24,7 +24,8 @@ import java.nio.channels.UnresolvedAddressException
 import java.util.concurrent.TimeUnit
 
 /**
- * Uploads all pending analytics events, [BATCH_SIZE] at a time.
+ * Uploads the pending analytics events, [BATCH_SIZE] at a time and at most [MAX_BATCHES_PER_RUN]
+ * batches per run; anything beyond that waits for the next interval.
  *
  * - Temporary failure (offline, timeout, HTTP 408, 429 or 5xx): the run stops and is retried with
  *   WorkManager's backoff, up to [MAX_RUN_RETRIES] times, then at the next interval. The events are
@@ -47,9 +48,10 @@ class AnalyticsUploadWorker @AssistedInject constructor(
     override suspend fun doWork(): Result {
         val run = System.currentTimeMillis()
         var outcome = Outcome.ACCEPTED
+        var batches = 0
         var pending = analyticsEventDao.getPendingEvents(BATCH_SIZE, run)
 
-        while (pending.isNotEmpty() && outcome != Outcome.UNAVAILABLE) {
+        while (pending.isNotEmpty() && outcome != Outcome.UNAVAILABLE && batches++ < MAX_BATCHES_PER_RUN) {
             val batchOutcome = uploadBatch(pending, run)
             if (batchOutcome != Outcome.ACCEPTED) outcome = batchOutcome
             pending = analyticsEventDao.getPendingEvents(BATCH_SIZE, run)
@@ -145,6 +147,9 @@ class AnalyticsUploadWorker @AssistedInject constructor(
     companion object {
         const val WORK_NAME = "analytics_upload_worker"
         const val BATCH_SIZE = 100
+
+        /** Enough for a full table, so the limit only matters if the queue never gets shorter */
+        const val MAX_BATCHES_PER_RUN = AnalyticsEventDao.MAX_STORED_EVENTS / BATCH_SIZE
         const val MAX_RETRY_ATTEMPTS = 5
         const val MAX_RUN_RETRIES = 3
         private const val EVENT_RETENTION_DAYS = 7L

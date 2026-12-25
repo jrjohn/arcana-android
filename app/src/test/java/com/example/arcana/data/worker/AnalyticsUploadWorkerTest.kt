@@ -187,6 +187,17 @@ class AnalyticsUploadWorkerTest {
     }
 
     @Test
+    fun `a run stops after the maximum number of batches`() = runBlocking {
+        val limit = AnalyticsUploadWorker.MAX_BATCHES_PER_RUN
+        dao.insertAll(List((limit + 1) * AnalyticsUploadWorker.BATCH_SIZE) { event("e$it", timestamp = it.toLong()) })
+
+        assertEquals(Result.success(), runWorker())
+
+        assertEquals(limit, server.batches.size)
+        assertEquals(AnalyticsUploadWorker.BATCH_SIZE, dao.getPendingEventCount())
+    }
+
+    @Test
     fun `storage is limited to the newest events while uploads are impossible`() = runBlocking {
         val max = AnalyticsEventDao.MAX_STORED_EVENTS
         dao.insertAll(List(max + 3) { event("e$it", timestamp = it.toLong()) })
