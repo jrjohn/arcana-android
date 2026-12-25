@@ -10,7 +10,11 @@ import com.example.arcana.data.network.UserNetworkDataSource
 import com.example.arcana.data.remote.CreateUserRequest
 import com.example.arcana.domain.repository.CacheEventBus
 import com.example.arcana.data.repository.impl.OfflineFirstDataRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
@@ -20,11 +24,16 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.atLeastOnce
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.stub
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -490,6 +499,52 @@ class OfflineFirstDataRepositoryTest {
 
         // Then
         assertFalse(result)
+    }
+
+    @Test
+    fun `overlapping syncs push a queued change once`() = runTest {
+        // Given a queue that behaves like the table, and a slow server
+        val queue = mutableListOf(
+            UserChange(id = 1, userId = 100, type = ChangeType.CREATE, name = "John Doe", job = "Developer")
+        )
+        whenever(networkMonitor.isOnline).thenReturn(flowOf(true))
+        whenever(userDao.getUsers()).thenReturn(flowOf(emptyList()))
+        whenever(networkDataSource.getUsersPage(1)).thenReturn(Pair(testUsers, 1))
+        userChangeDao.stub {
+            onBlocking { getAll() } doAnswer { queue.toList() }
+            onBlocking { delete(any()) } doAnswer { call ->
+                queue.removeAll { it.id in call.getArgument<List<Long>>(0) }
+                Unit
+            }
+        }
+        networkDataSource.stub { onBlocking { createUser(any()) } doSuspendableAnswer { delay(1_000) } }
+
+        // When the background worker and a user-triggered sync run together
+        val results = listOf(async { repository.sync() }, async { repository.sync() }).awaitAll()
+
+        // Then
+        assertEquals(listOf(true, true), results)
+        verify(networkDataSource, times(1)).createUser(any())
+    }
+
+    @Test
+    fun `a stopped sync has already dequeued what it pushed and reports cancellation`() = runTest {
+        // Given
+        whenever(networkMonitor.isOnline).thenReturn(flowOf(true))
+        whenever(userChangeDao.getAll()).thenReturn(
+            listOf(
+                UserChange(id = 1, userId = 1, type = ChangeType.DELETE),
+                UserChange(id = 2, userId = 2, type = ChangeType.DELETE)
+            )
+        )
+        org.mockito.kotlin.doAnswer { throw CancellationException("stopped") }
+            .whenever(networkDataSource).deleteUser(2)
+
+        // When / Then
+        assertFailsWith<CancellationException> { repository.sync() }
+        verify(userChangeDao).delete(listOf(1L))
+        verify(userChangeDao, never()).delete(listOf(2L))
+        verify(networkDataSource, never()).getUsersPage(any())
     }
 
     // ==================== queueCreateUser Tests ====================

@@ -96,7 +96,7 @@ graph TB
     %% Injection into consumers
     HomeVM -.injected with.- UserService
     UserVM -.injected with.- UserService
-    SyncWorker -.injected with.- Syncables
+    SyncWorker -.injected with.- SyncManager
 
     NetworkDS --> ApiService
     NetworkDS --> HttpClient

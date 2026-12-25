@@ -27,9 +27,15 @@ claims:
     tests:
       - app/src/test/java/com/example/arcana/sync/SyncManagerTest.kt
   - id: periodic-background-sync
-    readme: "Periodic Background Sync** (Experimental)"
-    status: experimental
-    tests: []
+    readme: "Periodic Background Sync** - app start schedules one unique WorkManager job"
+    wired:
+      - symbol: schedulePeriodicSync
+        from: app/src/main/java/com/example/arcana/MyApplication.kt
+      - SyncWorker
+    tests:
+      - app/src/test/java/com/example/arcana/PeriodicSyncOnAppStartTest.kt
+      - app/src/test/java/com/example/arcana/sync/SyncWorkerWiringTest.kt
+      - app/src/test/java/com/example/arcana/data/repository/OfflineFirstDataRepositoryTest.kt
   - id: lru-ttl-cache
     readme: "Smart Caching** - LRU cache with TTL"
     wired:
@@ -163,12 +169,14 @@ claims:
     tests:
       - app/src/test/java/com/example/arcana/core/analytics/PersistentAnalyticsTrackerTest.kt
   - id: analytics-batch-upload
-    readme: "Batch Upload** - Efficient batch uploads every 6 hours"
+    readme: "Batch Upload** - every 6 hours `AnalyticsUploadWorker` posts pending events"
     wired:
       - symbol: AnalyticsUploadSchedulerImpl
         from: app/src/main/java/com/example/arcana/di/AnalyticsModule.kt
+      - AnalyticsUploadWorker
     tests:
       - app/src/test/java/com/example/arcana/data/worker/AnalyticsUploadWorkerTest.kt
+      - app/src/test/java/com/example/arcana/AnalyticsUploadOnAppStartTest.kt
 non_features:
   - readme: "See [Features](#-features) below"
     reason: 導覽連結,不是功能

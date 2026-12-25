@@ -52,7 +52,7 @@ This application demonstrates **production-grade architecture** that exceeds 90%
 - ✅ **Multi-Level Caching** (in-memory StateFlow + LRU + disk)
 - ✅ **Optimistic Updates** for instant UI feedback
 - ✅ **Clean Architecture** with strict layer separation
-- ✅ **Analytics** with persistence and batch upload
+- ✅ **Analytics** with persistence and batch upload (needs your own endpoint)
 - ✅ **Sophisticated Error Handling** with hierarchical error codes (E1000-E9999)
 - ✅ **Modern Stack** (Compose, Hilt, Flow, Room, Ktor)
 
@@ -96,7 +96,7 @@ updateUser(user)
 **4. Sophisticated Analytics**
 - Automatic screen tracking via `@TrackScreen`
 - Performance measurement built-in
-- Offline persistence with batch uploads
+- Offline persistence with batch uploads to your own endpoint
 - Error tracking with structured error codes
 
 ### Comparison to Industry Standards
@@ -171,9 +171,9 @@ updateUser(user)
 - ✅ **Real-time Updates** - Reactive UI with Kotlin Flows
 
 ### Advanced Features
-- 📊 **Analytics** - Screen, action and performance tracking with offline persistence and batch upload
+- 📊 **Analytics** - Screen, action and performance tracking with offline persistence and batch upload to an endpoint you provide
 - 🔍 **Architecture Verification Plugin** (Experimental) - the Gradle plugin in `buildSrc/` runs on every build and writes an HTML report, but its YAML rule globs (`**/*.kt`) currently match no source files, so the rules are not enforced; architecture is enforced in CI by [arch-qube](https://github.com/jrjohn/arcana-arch-qube)
-- 🔄 **Periodic Background Sync** (Experimental) - `SyncManager.schedulePeriodicSync()` / `SyncWorker` (WorkManager) exist but nothing schedules them yet; sync currently runs only on demand
+- 🔄 **Periodic Background Sync** - app start schedules one unique WorkManager job (`SyncWorker`) that syncs about every 15 minutes while the network is connected and the battery is not low; a failed run is retried up to 3 times with exponential backoff, then waits for the next interval
 - 📱 **Modern UI** - Beautiful Jetpack Compose interface with Arcana theme
 - ✅ **Input Validation** - Real-time form validation with user-friendly error messages
 - 🎯 **Navigation** - Compose Navigation with string routes and automatic screen-view analytics
@@ -538,6 +538,19 @@ buildTypes {
 }
 ```
 
+#### Analytics endpoint
+
+**Analytics uploads do not work with the demo configuration.** `reqres.in` is only used for the `users` calls; it answers the analytics upload with `401` (the template's demo key is not valid there), so no event is ever delivered. The app still tries every 6 hours: rejected events are deleted after 5 attempts.
+
+To receive events, provide a server that implements `POST <base URL>analytics/events/batch` with the request and response in `data/network/AnalyticsApiService.kt`, then either
+
+- set `API_BASE_URL` and `API_KEY` in `app/build.gradle.kts` (debug **and** release) to a backend that serves both `users` and analytics, or
+- give `provideAnalyticsApiService` in `di/AnalyticsModule.kt` its own `Ktorfit` with the analytics server's base URL.
+
+Events contain a device ID (`ANDROID_ID`), device model, locale and the tracked parameters. They are posted to whatever base URL is configured, the demo host included.
+
+The server answers `200` with `success: true` and lists events it refuses in `failedEventIds`. The app retries timeouts, `408`, `429` and `5xx` later without counting them; any other error, or `success: false`, counts as one of the 5 attempts for every event in the batch. An event can arrive twice, so ignore a repeated `eventId`.
+
 ---
 
 ## 📚 Documentation
@@ -820,7 +833,7 @@ maintenance agent's "definition of done" before a PR may merge.
 
 ## 📊 Analytics
 
-This app includes a **production-ready analytics system** (screen tracking via `@TrackScreen`, everything else via extension helpers):
+This app includes an **analytics system** (screen tracking via `@TrackScreen`, everything else via extension helpers):
 
 ### Features
 
@@ -828,8 +841,8 @@ This app includes a **production-ready analytics system** (screen tracking via `
 - 🧪 **Action/Performance/Error Annotations** (Experimental) - `@TrackAction`, `@TrackPerformance`, `@TrackError` are declared but nothing processes them yet; use the extension functions instead
 - ✅ **Performance Metrics** - `trackPerformance { }` helper records operation duration
 - ✅ **Error Tracking** - Comprehensive error logging with context
-- ✅ **Offline Support** - Events persisted locally, uploaded when online
-- ✅ **Batch Upload** - Efficient batch uploads every 6 hours
+- ✅ **Offline Support** - Events persisted locally (newest 5,000 kept), uploaded when online once an analytics endpoint is configured
+- ✅ **Batch Upload** - every 6 hours `AnalyticsUploadWorker` posts pending events in batches of 100 to **your** analytics endpoint; the demo API has none, so [configure one](#analytics-endpoint) first
 
 ### Usage Example
 

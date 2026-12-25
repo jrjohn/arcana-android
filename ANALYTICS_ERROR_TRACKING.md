@@ -2,7 +2,7 @@
 
 ## Overview
 
-The analytics system now includes comprehensive error code tracking. Every `AppError` is automatically tracked with its error code, description, category, and additional context when uploaded to the cloud in batches.
+The analytics system now includes comprehensive error code tracking. Every `AppError` is automatically tracked with its error code, description, category, and additional context. Uploading needs your own analytics endpoint; the demo API has none (see "Analytics endpoint" in the README).
 
 ## Features
 
@@ -25,7 +25,7 @@ Depending on the error type, additional information is tracked:
 All error events are:
 - Stored locally in Room database
 - Uploaded in batches via `AnalyticsUploadWorker`
-- Retried automatically on failure
+- Retried automatically on temporary failures; deleted after 5 rejected attempts
 - Include full device and app context
 
 ## Usage Examples
@@ -223,9 +223,11 @@ CREATE TABLE analytics_events (
 The `AnalyticsUploadWorker` handles batch uploads:
 
 - **Frequency**: Every 6 hours
-- **Batch Size**: 100 events per upload
-- **Retry Policy**: Exponential backoff
-- **Network Requirement**: Unmetered connection preferred
+- **Batch Size**: 100 events per upload; a run uploads up to 50 pending batches
+- **Temporary failures** (offline, timeout, 408, 429, 5xx): retried up to 3 times with exponential backoff, then at the next interval
+- **Permanent failures** (other HTTP errors, rejected or undecodable events): counted per event, deleted after 5 attempts
+- **Storage limit**: the newest 5,000 events
+- **Network Requirement**: Any connection
 - **Battery Optimization**: Runs only when not low on battery
 
 ## Benefits
@@ -236,7 +238,7 @@ The `AnalyticsUploadWorker` handles batch uploads:
 4. **Offline Support**: Errors tracked offline are synced when connection restored
 5. **Analytics Integration**: Errors can be analyzed in your analytics dashboard
 6. **Performance Monitoring**: Track error rates by code, category, or screen
-7. **Automatic Retry Logic**: Failed uploads are retried automatically
+7. **Automatic Retry Logic**: Temporarily failed uploads are retried automatically
 
 ## Cloud Analytics Dashboard Queries
 

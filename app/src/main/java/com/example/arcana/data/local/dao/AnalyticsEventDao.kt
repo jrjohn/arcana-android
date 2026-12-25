@@ -13,6 +13,11 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface AnalyticsEventDao {
 
+    companion object {
+        /** Upper limit for stored events, so an app that never gets to upload does not grow forever */
+        const val MAX_STORED_EVENTS = 5_000
+    }
+
     /**
      * Insert a new analytics event
      */
@@ -26,18 +31,20 @@ interface AnalyticsEventDao {
     suspend fun insertAll(events: List<AnalyticsEventEntity>)
 
     /**
-     * Get all pending events that haven't been uploaded
+     * Get the oldest pending events that have not been attempted by the given upload run yet, so a
+     * run that works through several batches never picks up an event it already failed on
      *
      * @param limit Maximum number of events to fetch
+     * @param run Start time of the upload run, as passed to [incrementUploadAttempts]
      * @return List of pending events
      */
     @Query("""
         SELECT * FROM analytics_events
-        WHERE uploaded = 0
+        WHERE uploaded = 0 AND (lastUploadAttempt IS NULL OR lastUploadAttempt != :run)
         ORDER BY timestamp ASC
         LIMIT :limit
     """)
-    suspend fun getPendingEvents(limit: Int = 100): List<AnalyticsEventEntity>
+    suspend fun getPendingEvents(limit: Int, run: Long): List<AnalyticsEventEntity>
 
     /**
      * Get count of pending events
@@ -100,6 +107,21 @@ interface AnalyticsEventDao {
         WHERE uploaded = 0 AND uploadAttempts >= :maxAttempts
     """)
     suspend fun deleteFailedEvents(maxAttempts: Int = 5): Int
+
+    /**
+     * Keep at most [max] events: uploaded events go first, then the oldest pending ones
+     *
+     * @return Number of deleted events
+     */
+    @Query("""
+        DELETE FROM analytics_events
+        WHERE eventId IN (
+            SELECT eventId FROM analytics_events
+            ORDER BY uploaded ASC, timestamp DESC
+            LIMIT -1 OFFSET :max
+        )
+    """)
+    suspend fun trimTo(max: Int): Int
 
     /**
      * Delete all events (for testing or privacy purposes)

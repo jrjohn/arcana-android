@@ -20,6 +20,7 @@ import timber.log.Timber
 import java.util.Locale
 import java.util.TimeZone
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -31,6 +32,7 @@ private const val UNKNOWN_ERROR = "Unknown error"
 private const val UNKNOWN_VALUE = "unknown"
 private const val UNKNOWN_BUILD = "0"
 private const val STACK_TRACE_MAX_LENGTH = 500
+private const val TRIM_EVERY_EVENTS = 100
 
 class PersistentAnalyticsTracker @Inject constructor(
     @param:ApplicationContext private val context: Context,
@@ -40,6 +42,7 @@ class PersistentAnalyticsTracker @Inject constructor(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val sessionId = UUID.randomUUID().toString()
+    private val persistedCount = AtomicInteger()
     private var currentUserId: String? = null
     private var currentScreen: String? = null
 
@@ -268,6 +271,10 @@ class PersistentAnalyticsTracker @Inject constructor(
                     appInfo = json.encodeToString(event.appInfo)
                 )
                 analyticsEventDao.insert(entity)
+                // The upload worker only runs online; the limit has to hold offline as well
+                if (persistedCount.getAndIncrement() % TRIM_EVERY_EVENTS == 0) {
+                    analyticsEventDao.trimTo(AnalyticsEventDao.MAX_STORED_EVENTS)
+                }
             } catch (e: Exception) {
                 Timber.e(e, "Failed to persist analytics event: ${event.eventName}")
             }

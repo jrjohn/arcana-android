@@ -190,6 +190,11 @@ dependencies {
     testImplementation(libs.turbine)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.work.testing)
+    testImplementation(libs.ktor.client.mock)
+    // Hilt test component: real app modules with only the HTTP engine replaced
+    testImplementation(libs.hilt.android.testing)
+    kspTest(libs.hilt.compiler)
     // AnnotationsTest uses kotlin.reflect.* APIs; without explicit
     // kotlin-reflect on the test classpath Kotlin emits 16 "Call uses
     // reflection API which is not found in compilation classpath" warnings.
@@ -238,6 +243,17 @@ tasks.withType<Test> {
 
     // Run tests in parallel for faster execution
     maxParallelForks = Runtime.getRuntime().availableProcessors().div(2).coerceAtLeast(1)
+}
+
+// Robolectric loads classes through its own class loader, without a source location; JaCoCo skips
+// those by default, so everything only Robolectric tests execute would be reported as 0% covered.
+plugins.withId("jacoco") {
+    tasks.withType<Test>().configureEach {
+        extensions.configure<JacocoTaskExtension> {
+            isIncludeNoLocationClasses = true
+            excludes = listOf("jdk.internal.*")
+        }
+    }
 }
 
 // Make build task depend on test

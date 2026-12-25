@@ -8,6 +8,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import timber.log.Timber
@@ -20,7 +21,10 @@ class SyncManager @Inject constructor(
     private val syncablesProvider: Provider<Set<@JvmSuppressWildcards Syncable>>
 ) : Synchronizer {
 
-    private val workManager = WorkManager.getInstance(context)
+    // Looked up on use: this class is injected into the Application, whose WorkManager
+    // configuration (the Hilt worker factory) is only complete once injection has finished.
+    private val workManager: WorkManager
+        get() = WorkManager.getInstance(context)
 
     companion object {
         private const val SYNC_WORK_NAME = "sync_work"
@@ -29,10 +33,9 @@ class SyncManager @Inject constructor(
     }
 
     override suspend fun sync(): Boolean {
-        Timber.d("SyncManager: Starting direct sync (bypassing WorkManager for manual sync)")
+        Timber.d("SyncManager: Starting sync")
 
-        // For manual sync requests, directly call all syncable components
-        // This ensures synchronous execution and avoids race conditions
+        // Shared by on-demand syncs, which call this directly, and by SyncWorker
         val syncables = syncablesProvider.get()
         Timber.d("SyncManager: Syncing ${syncables.size} components")
 
@@ -40,6 +43,9 @@ class SyncManager @Inject constructor(
         syncables.forEach { syncable ->
             val success = try {
                 syncable.sync()
+            } catch (e: CancellationException) {
+                // Not a sync failure: the caller (or WorkManager) stopped this run
+                throw e
             } catch (e: Exception) {
                 Timber.e(e, "SyncManager: Sync failed for ${syncable::class.simpleName}")
                 false
@@ -53,12 +59,16 @@ class SyncManager @Inject constructor(
             }
         }
 
-        Timber.d("SyncManager: Direct sync completed, overall success: $allSuccessful")
+        Timber.d("SyncManager: Sync completed, overall success: $allSuccessful")
         return allSuccessful
     }
 
     /**
-     * Schedules periodic background sync
+     * Schedules periodic background sync. Called on every app start; the unique work name with
+     * [ExistingPeriodicWorkPolicy.KEEP] means only the first call creates a schedule.
+     *
+     * Runs need a network connection and a battery that is not low. A failed run is retried by
+     * [SyncWorker] with WorkManager's exponential backoff.
      *
      * @param intervalMinutes Interval between syncs in minutes (default: 15)
      */
