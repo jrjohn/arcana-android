@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.4.0](https://github.com/jrjohn/arcana-android/compare/v1.3.18...v1.4.0) (2026-12-26)
+
+
+### Features
+
+* **sync:** schedule background sync and make analytics batch upload work ([#209](https://github.com/jrjohn/arcana-android/issues/209)) ([94026a7](https://github.com/jrjohn/arcana-android/commit/94026a747bac43946113a1f7aca09f67f67e3bbe))
+
+
+### Bug Fixes
+
+* **deps:** update ktorfit to v2.7.6 ([#211](https://github.com/jrjohn/arcana-android/issues/211)) ([c9088ec](https://github.com/jrjohn/arcana-android/commit/c9088ec79a25628c67d710c84f0deb55573c96f4))
+
 ## [1.3.18](https://github.com/jrjohn/arcana-android/compare/v1.3.17...v1.3.18) (2026-12-22)
 
 
