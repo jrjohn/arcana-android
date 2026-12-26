@@ -19,7 +19,7 @@ graph TB
     subgraph "Data Layer"
         subgraph "Repository Pattern"
             CachingRepo[CachingDataRepository<br/>LRU Cache + TTL]
-            OfflineRepo[OfflineFirstDataRepository<br/>Conflict Resolution]
+            OfflineRepo[OfflineFirstDataRepository<br/>Queue of unsent changes]
             DataRepo[DataRepository Interface]
         end
 

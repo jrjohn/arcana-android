@@ -6,6 +6,11 @@
         <item quantity="other">%1$d changes waiting to sync</item>
     </plurals>
 
+    <plurals name="sync_refused_changes">
+        <item quantity="one">The server refused %1$d change</item>
+        <item quantity="other">The server refused %1$d changes</item>
+    </plurals>
+
     <!-- Time -->
     <plurals name="time_minutes">
         <item quantity="one">%1$d minute ago</item>

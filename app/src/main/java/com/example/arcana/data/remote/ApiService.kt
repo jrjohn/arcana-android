@@ -32,10 +32,17 @@ data class UsersResponse(
     val data: List<UserDto>
 )
 
+/** Body of POST /users and PUT /users/{id}. Null fields are left out of the JSON. */
 @Serializable
 data class CreateUserRequest(
     val name: String,
-    val job: String
+    val job: String,
+    val email: String? = null,
+    @SerialName("first_name")
+    val firstName: String? = null,
+    @SerialName("last_name")
+    val lastName: String? = null,
+    val avatar: String? = null
 )
 
 @Serializable

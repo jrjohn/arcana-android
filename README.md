@@ -48,7 +48,7 @@
 
 This application demonstrates **production-grade architecture** that exceeds 90% of Android apps in the wild. The implementation showcases:
 
-- ✅ **Offline-First Architecture** with Room as single source of truth
+- ✅ **Offline-First Architecture** - every change is stored in Room before it is sent; the paged user list is read from the API while online, with unsent changes laid over it
 - ✅ **Multi-Level Caching** (in-memory StateFlow + LRU + disk)
 - ✅ **Optimistic Updates** for instant UI feedback
 - ✅ **Clean Architecture** with strict layer separation
@@ -62,9 +62,9 @@ This application demonstrates **production-grade architecture** that exceeds 90%
 |--------|--------|-----------|
 | **Architecture Pattern** | A+ | Clean Architecture + MVVM with UDF |
 | **Code Quality** | A+ | Clean, maintainable, well-documented |
-| **Offline Support** | A+ | Full offline-first with automatic sync |
+| **Offline Support** | A+ | Changes survive offline use, app restarts and failed requests; [exact rules and limits](#offline-changes) |
 | **Performance** | A | Multi-level caching, optimistic updates |
-| **Testing** | A | 975 unit tests passing (2026-12-10); coverage in SonarQube |
+| **Testing** | A | 1021 unit tests passing (2026-12-26); coverage in SonarQube |
 | **Scalability** | A | Can handle 100K+ users with minor optimizations |
 | **Maintainability** | A+ | Easy to modify and extend |
 | **Modern Practices** | A+ | Latest Android best practices |
@@ -73,10 +73,10 @@ This application demonstrates **production-grade architecture** that exceeds 90%
 
 **1. Offline-First Excellence**
 ```
-Local DB (Room) → Single Source of Truth
-Network → Sync Source
-Change Queue → Automatic Conflict Resolution
-Result → Zero data loss, instant UI updates
+Every write → user row + queued change in one Room transaction → instant UI update
+Queue → sent at once when online, otherwise by the next sync
+Unsent change → never overwritten by a sync
+Refused change (HTTP 4xx) → kept and shown on the home screen
 ```
 
 **2. Three-Tier Caching Strategy**
@@ -87,10 +87,10 @@ Result → Zero data loss, instant UI updates
 **3. Optimistic Updates**
 ```kotlin
 updateUser(user)
-  → Update local DB instantly (UI updates)
+  → Update local DB and queue the change (UI updates)
   → Emit cache invalidation event
-  → Sync with network in background
-  → Resolve conflicts automatically
+  → Online: send the queue, then fetch the server's users
+  → Take the server's version, except for users with unsent changes
 ```
 
 **4. Sophisticated Analytics**
@@ -165,7 +165,7 @@ updateUser(user)
 ### Core Functionality
 - ✅ **User Management** - Create, Read, Update, Delete operations
 - ✅ **Offline-First** - Full functionality without internet connection
-- ✅ **Sync on demand** - Offline changes are queued and pushed to the server when the user triggers a sync
+- ✅ **Sync on demand** - Offline changes are queued and pushed to the server when the user triggers a sync, saves another change while online or opens the home screen
 - ✅ **Smart Caching** - LRU cache with TTL for optimal performance
 - ✅ **Pagination** - Efficient data loading with page navigation
 - ✅ **Real-time Updates** - Reactive UI with Kotlin Flows
@@ -227,13 +227,25 @@ This application follows **Clean Architecture** principles with clear separation
 #### 1. **Offline-First Strategy**
 ```kotlin
 User Action
-    ├─ Online  → API → Update Local → Cache → UI
-    └─ Offline → Local → Queue Change → Optimistic UI
-                    ↓
-            Background Sync (When Online)
-                    ↓
-            Apply Queued Changes → API → Sync
+    → Local DB + Queue Change (one transaction) → Optimistic UI
+        ├─ Online  → Send Queue → API → Fetch Users → Local DB
+        └─ Offline → Next Sync (background, on demand, app start)
 ```
+
+##### Offline changes
+
+| Situation | What happens |
+|-----------|--------------|
+| Create, edit or delete a user | The change is stored in Room with every editable field (first name, last name, email, avatar) and sent immediately if the device is online. Several changes of one user are combined into one. |
+| No connection, timeout, HTTP 5xx, 408, 425 or 429 | The change stays queued and is sent again by every sync (periodic, on demand, after the next online change), however often it fails. |
+| Any other HTTP 4xx | The server refused the change: it is kept but not sent again by itself. The home screen lists it with the status code and offers **Retry** and **Discard**. A newer edit of the same user corrects it. A deletion answered with 404 or 410 counts as done. |
+| A sync fetches a user with an unsent change | The local version stays. |
+| Someone else changed the same user meanwhile | The unsent change overwrites the server's fields when it is sent (last writer wins). The API has no version or timestamp, so this cannot be detected. Without an unsent change the server's version always wins. |
+| A creation whose answer was lost | It is sent again and **can create the user twice**: the API has no idempotency key. |
+| A user deleted on the server by someone else | Stays in the local database; the app does not detect remote deletions. |
+| Update from an app version with database version 3 to 5 | Queued changes are kept. They were stored with the name only; email and avatar are recovered if the local user still holds the edit, i.e. no sync has overwritten it yet. |
+
+The default API (`reqres.in`) is a demo that accepts writes but does not store them, so the old values come back with the next sync. Point the app at a real backend to keep changes.
 
 #### 2. **Input/Output ViewModel Pattern**
 ```kotlin
@@ -463,7 +475,7 @@ fun UserDialog(
 | Category | Technology | Purpose |
 |----------|-----------|---------|
 | **Background Jobs** | WorkManager | Scheduled sync tasks |
-| **Navigation** | Navigation Compose | Type-safe navigation |
+| **Navigation** | Navigation Compose | Navigation with string routes |
 | **Analytics** | Custom tracker + `@TrackScreen` | Behavior tracking |
 | **Logging** | Timber | Structured logging |
 
@@ -505,7 +517,7 @@ fun UserDialog(
 
 1. **Clone the repository**
    ```bash
-   git clone https://github.com/yourusername/arcana-android.git
+   git clone https://github.com/jrjohn/arcana-android.git
    cd arcana-android
    ```
 
@@ -777,30 +789,32 @@ Every build automatically generates and copies documentation to the project docs
 
 ### Test Suite
 
-`./gradlew testDebugUnitTest` runs **975 JVM unit tests, 0 failures** (measured 2026-12-10 on `main` + this README update).
+`./gradlew testDebugUnitTest` runs **1021 JVM unit tests, 0 failures** (measured 2026-12-26).
 Coverage is reported by JaCoCo (`createDebugUnitTestCoverageReport`) and imported into
 [SonarQube](https://arcana.boo/sonarqube/dashboard?id=android-app); see the dashboard for the current figure rather than a number frozen here.
 
 Tests live under `app/src/test/java/com/example/arcana/` mirroring the main source tree
 (`core/`, `data/`, `domain/`, `sync/`, `ui/`). Room DAOs are tested against a real in-memory
-database via Robolectric (`data/local/UserDaoRoomTest.kt`); there are no Compose UI
-(instrumented) tests yet.
+database via Robolectric (`data/local/UserDaoRoomTest.kt`), and `data/offline/` drives the whole
+path from the service through Room and the queue to the HTTP client. One Compose component is
+tested on the JVM (`ui/screens/UnsentChangesCardTest.kt`); there are no instrumented UI tests yet.
 
 ---
 
 ## 🚦 CI/CD Quality Gates
 
-The Jenkins multibranch pipeline (`Jenkinsfile`) enforces **real blocking gates** —
-a PR is only "successful" if every gate passes. There is no `catchError(... 'SUCCESS')`
-or `|| true` swallowing failures: a failing test, a coverage drop, a Sonar gate
-regression, or an architecture violation all turn the build **red**.
+The Jenkins multibranch pipeline (`Jenkinsfile`) has these **blocking gates**: a failing
+test, a Sonar gate regression or an architecture violation turns the build **red**.
+
+Other stages run inside `catchError(buildResult: 'SUCCESS')` and do **not** turn the build red
+when they fail: Fastlane CI (lint), the release AAB, the Play Store upload, a safe-qube score
+below its threshold and the metrics upload. Check those stages by hand before a release.
 
 | Gate | Stage | Fails the build when… |
 |------|-------|-----------------------|
 | **Unit tests** | Unit Tests with Coverage | any `testDebugUnitTest` test fails |
 | **Coverage / SonarQube** | SonarQube Analysis | the SonarQube quality gate is not `OK` (overall coverage < 80% on business logic, or a new-code rating regresses) |
 | **Architecture** | Architecture Qube | `arch-qube` score < 90 (`--threshold 90`) |
-| **Console hygiene** | all stages | zero build warnings (see notes) |
 
 ### Notes on the gate implementation
 

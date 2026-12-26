@@ -5,29 +5,23 @@ graph TB
         DELETE[Delete User]
     end
 
-    subgraph "Network State"
-        ONLINE{Network<br/>Online?}
-    end
-
-    subgraph "Online Flow"
-        APIWRITE[Write to API]
-        APISYNC[Sync from API]
-        LOCALWRITE[Update Local DB]
-    end
-
-    subgraph "Offline Flow"
-        TEMPID[Generate Temp ID]
+    subgraph "On the Device, One Transaction"
         LOCALQUEUE[Save to Local DB]
-        QUEUECHANGE[Queue Change Record]
-        OPTIMISTIC[Return Success<br/>Optimistically]
+        QUEUECHANGE[Queue Change Record<br/>with every editable field]
     end
 
-    subgraph "Background Sync (WorkManager)"
-        MONITOR[Network Monitor]
-        GETQUEUE[Get Queued Changes]
-        APPLY[Apply Changes to API]
-        CLEANUP[Delete Queue Records]
-        FETCH[Fetch Latest Data]
+    ONLINE{Network<br/>Online?}
+    OPTIMISTIC[Return Success<br/>Optimistically]
+
+    subgraph "Sync (at once, on demand, or WorkManager)"
+        COMPACT[Combine Changes<br/>per User]
+        APPLY[Send Change to API]
+        ANSWER{Answer?}
+        CLEANUP[Delete Queue Record]
+        WAIT[Keep for the Next Sync]
+        REFUSED[Keep as Refused<br/>Home Screen: Retry or Discard]
+        FETCH[Fetch Users]
+        MERGE[Update Local DB<br/>except users with unsent changes]
     end
 
     subgraph "Cache Invalidation"
@@ -36,33 +30,33 @@ graph TB
         CLEAR[Clear Affected Caches]
     end
 
-    CREATE --> ONLINE
-    UPDATE --> ONLINE
-    DELETE --> ONLINE
-
-    ONLINE -->|Yes| APIWRITE
-    ONLINE -->|No| TEMPID
-
-    APIWRITE --> APISYNC
-    APISYNC --> LOCALWRITE
-    LOCALWRITE --> EVENT
-
-    TEMPID --> LOCALQUEUE
+    CREATE --> LOCALQUEUE
+    UPDATE --> LOCALQUEUE
+    DELETE --> LOCALQUEUE
     LOCALQUEUE --> QUEUECHANGE
-    QUEUECHANGE --> OPTIMISTIC
     QUEUECHANGE --> EVENT
+    QUEUECHANGE --> ONLINE
+
+    ONLINE -->|No| OPTIMISTIC
+    OPTIMISTIC -.->|next sync| COMPACT
+    ONLINE -->|Yes| COMPACT
+
+    COMPACT --> APPLY
+    APPLY --> ANSWER
+    ANSWER -->|2xx| CLEANUP
+    ANSWER -->|none, 5xx, 408, 425, 429| WAIT
+    ANSWER -->|other 4xx| REFUSED
+    CLEANUP --> FETCH
+    WAIT --> FETCH
+    REFUSED --> FETCH
+    FETCH --> MERGE
+    MERGE --> EVENT
 
     EVENT --> BUS
     BUS --> CLEAR
 
-    MONITOR -->|Detects Online| GETQUEUE
-    GETQUEUE --> APPLY
-    APPLY --> CLEANUP
-    CLEANUP --> FETCH
-    FETCH --> LOCALWRITE
-
     style ONLINE fill:#ffeb3b
-    style APIWRITE fill:#81c784
-    style TEMPID fill:#ff8a65
-    style MONITOR fill:#64b5f6
+    style ANSWER fill:#ffeb3b
+    style CLEANUP fill:#81c784
+    style REFUSED fill:#ff8a65
     style EVENT fill:#ba68c8

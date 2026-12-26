@@ -28,7 +28,8 @@ classDiagram
         +deleteUser(id: Int) Boolean
         +sync() Boolean
         -processOfflineChanges()
-        -resolveConflicts(...) List~User~
+        -pushQueuedChanges()
+        -storeServerUsers(...)
         -queueCreateUser(user: User)
         -queueUpdateUser(user: User)
         -queueDeleteUser(id: Int)
@@ -148,6 +149,6 @@ classDiagram
     %% Notes
     note for CachingDataRepository "Decorator Pattern:\nAdds caching layer\nto any DataRepository"
 
-    note for OfflineFirstDataRepository "Offline-First:\n- Reads from local DB\n- Syncs with API\n- Queues offline changes\n- Resolves conflicts"
+    note for OfflineFirstDataRepository "Offline-First:\n- Reads from local DB\n- Syncs with API\n- Queues every change\n- Keeps unsent changes"
 
     note for CacheEventBus "Event-Driven:\nCoordinates cache\ninvalidation across\nrepository layers"

@@ -4,12 +4,15 @@ import com.example.arcana.core.common.NetworkMonitor
 import com.example.arcana.domain.repository.CacheEventBus
 import com.example.arcana.domain.repository.CacheInvalidationEvent
 import com.example.arcana.domain.repository.DataRepository
+import com.example.arcana.data.local.LocalTransaction
 import com.example.arcana.data.local.UserChangeDao
 import com.example.arcana.data.local.UserDao
 import com.example.arcana.domain.model.ChangeType
 import com.example.arcana.domain.model.User
 import com.example.arcana.domain.model.UserChange
+import com.example.arcana.domain.model.compacted
 import com.example.arcana.data.network.UserNetworkDataSource
+import com.example.arcana.data.network.permanentRefusalCode
 import com.example.arcana.data.remote.CreateUserRequest
 import com.example.arcana.sync.Syncable
 import kotlinx.coroutines.CancellationException
@@ -37,6 +40,7 @@ private const val DEFAULT_JOB = "Developer"
 class OfflineFirstDataRepository @Inject constructor(
     private val userDao: UserDao,
     private val userChangeDao: UserChangeDao,
+    private val localTransaction: LocalTransaction,
     private val networkDataSource: UserNetworkDataSource,
     private val networkMonitor: NetworkMonitor,
     private val cacheEventBus: CacheEventBus
@@ -140,11 +144,28 @@ class OfflineFirstDataRepository @Inject constructor(
                 // When online, fetch from network
                 Timber.d("Online mode: Fetching page $page from network")
                 val (users, totalPages) = networkDataSource.getUsersPage(page)
-                Result.success(Pair(users, totalPages))
+                Result.success(Pair(withUnsentChanges(page, users), totalPages))
             }
         } catch (e: Exception) {
             Timber.e(e, "Failed to get users page $page")
             Result.failure(e)
+        }
+    }
+
+    /**
+     * The server's page with the unsent changes of this device on top. Without it the list would show,
+     * and an edit made from the list would send back, the values from before the change.
+     */
+    private suspend fun withUnsentChanges(page: Int, serverUsers: List<User>): List<User> {
+        val unsent = userChangeDao.getAll().compacted()
+        val changedIds = unsent.map { it.userId }.toSet()
+        val createdHere = if (page == 1) {
+            unsent.filter { it.type == ChangeType.CREATE }.mapNotNull { userDao.getUserById(it.userId) }
+        } else {
+            emptyList()
+        }
+        return createdHere + serverUsers.mapNotNull { user ->
+            if (user.id in changedIds) userDao.getUserById(user.id) else user
         }
     }
 
@@ -164,7 +185,7 @@ class OfflineFirstDataRepository @Inject constructor(
 
         try {
             Timber.d("Starting sync process")
-            processOfflineChanges()
+            pushQueuedChanges()
 
             // Fetch all pages of users from the network
             Timber.d("Fetching all users from network")
@@ -182,15 +203,7 @@ class OfflineFirstDataRepository @Inject constructor(
 
             Timber.d("Received ${allNetworkUsers.size} total users from network across $totalPages pages")
 
-            // Get local users for conflict resolution
-            val localUsers = userDao.getUsers().first()
-            Timber.d("Found ${localUsers.size} local users for conflict resolution")
-
-            // Resolve conflicts and merge data
-            val resolvedUsers = resolveConflicts(localUsers, allNetworkUsers)
-            Timber.d("Resolved conflicts, inserting ${resolvedUsers.size} users")
-
-            userDao.insertUsers(resolvedUsers)
+            storeServerUsers(allNetworkUsers)
             Timber.d("Sync completed successfully")
 
             // Emit cache invalidation event after successful sync
@@ -206,104 +219,13 @@ class OfflineFirstDataRepository @Inject constructor(
     }
 
     /**
-     * Resolves conflicts between local and network user data
-     * Strategy: Last-write-wins based on updatedAt timestamp
-     *
-     * @param localUsers Users from local database
-     * @param networkUsers Users from network
-     * @return Merged list of users with conflicts resolved
+     * The server's version replaces the local one, except for users with a change the server does not
+     * have yet (waiting or refused). The API sends no timestamp or version, so there is nothing to
+     * compare: an unsent change always wins on this device and overwrites the server once it is sent.
      */
-    private suspend fun resolveConflicts( // NOSONAR kotlin:S3776
-        localUsers: List<User>,
-        networkUsers: List<User>
-    ): List<User> {
-        val localMap = localUsers.associateBy { it.id }
-        val networkMap = networkUsers.associateBy { it.id }
-        val resolvedUsers = mutableListOf<User>()
-        var conflictsDetected = 0
-        var conflictsResolved = 0
-
-        // Process all network users
-        networkMap.forEach { (id, networkUser) ->
-            val localUser = localMap[id]
-
-            if (localUser == null) {
-                // User only exists on network, add it
-                Timber.d("ConflictResolution: User $id only on network, adding")
-                resolvedUsers.add(networkUser)
-            } else {
-                // User exists both locally and on network, resolve conflict
-                val resolved = resolveUserConflict(localUser, networkUser)
-                if (resolved != networkUser) {
-                    conflictsDetected++
-                    if (resolved == localUser) {
-                        Timber.d("ConflictResolution: User $id - local version newer, keeping local")
-                        // Local version is newer, push to network
-                        try {
-                            networkDataSource.updateUser(
-                                localUser.id,
-                                CreateUserRequest(localUser.name, DEFAULT_JOB)
-                            )
-                            conflictsResolved++
-                            Timber.d("ConflictResolution: Successfully pushed local user $id to network")
-                        } catch (e: Exception) {
-                            Timber.e(e, "ConflictResolution: Failed to push local user $id to network")
-                        }
-                    } else {
-                        Timber.d("ConflictResolution: User $id - network version newer, using network")
-                    }
-                }
-                resolvedUsers.add(resolved)
-            }
-        }
-
-        // Add any users that only exist locally (not on network)
-        localMap.forEach { (id, localUser) ->
-            if (!networkMap.containsKey(id)) {
-                Timber.d("ConflictResolution: User $id only exists locally, keeping")
-                resolvedUsers.add(localUser)
-            }
-        }
-
-        if (conflictsDetected > 0) {
-            Timber.d("ConflictResolution: Detected $conflictsDetected conflicts, resolved $conflictsResolved")
-        }
-
-        return resolvedUsers
-    }
-
-    /**
-     * Resolves conflict for a single user using last-write-wins strategy
-     * Compares timestamps and versions to determine which version to keep
-     *
-     * @param localUser User from local database
-     * @param networkUser User from network
-     * @return The user version to keep
-     */
-    private fun resolveUserConflict(localUser: User, networkUser: User): User {
-        // Compare timestamps first
-        return when {
-            localUser.updatedAt > networkUser.updatedAt -> {
-                // Local is newer
-                Timber.v("ConflictResolution: User ${localUser.id} - local timestamp ${localUser.updatedAt} > network ${networkUser.updatedAt}")
-                localUser
-            }
-            localUser.updatedAt < networkUser.updatedAt -> {
-                // Network is newer
-                Timber.v("ConflictResolution: User ${localUser.id} - network timestamp ${networkUser.updatedAt} > local ${localUser.updatedAt}")
-                networkUser
-            }
-            else -> {
-                // Same timestamp, compare versions
-                if (localUser.version > networkUser.version) {
-                    Timber.v("ConflictResolution: User ${localUser.id} - same timestamp, local version ${localUser.version} > network ${networkUser.version}")
-                    localUser
-                } else {
-                    Timber.v("ConflictResolution: User ${localUser.id} - same timestamp, network version ${networkUser.version} >= local ${localUser.version}")
-                    networkUser
-                }
-            }
-        }
+    private suspend fun storeServerUsers(serverUsers: List<User>) = localTransaction.run {
+        val unsentIds = userChangeDao.getAll().map { it.userId }.toSet()
+        userDao.insertUsers(serverUsers.filterNot { it.id in unsentIds })
     }
 
     override suspend fun getTotalUserCount(): Int {
@@ -320,153 +242,144 @@ class OfflineFirstDataRepository @Inject constructor(
         }
     }
 
+    override fun getUnsentChanges(): Flow<List<UserChange>> =
+        userChangeDao.observeAll().map { it.compacted() }
+
     override suspend fun createUser(user: User): Boolean {
-        if (networkMonitor.isOnline.first()) { // NOSONAR kotlin:S6510
-            return try {
-                networkDataSource.createUser(CreateUserRequest(user.name, DEFAULT_JOB))
-                sync()
-                // Emit cache invalidation event (sync already emits SyncCompleted, but emit UserCreated for clarity)
-                cacheEventBus.emit(CacheInvalidationEvent.InvalidateAll)
-                true
-            } catch (e: Exception) {
-                Timber.e(e, "Failed to create user online, will queue for offline")
-                queueCreateUser(user)
-                false
-            }
-        } else {
-            queueCreateUser(user)
-            // Emit event even for offline creation
-            cacheEventBus.emit(CacheInvalidationEvent.InvalidateAll)
-            return true
-        }
+        // Negative, so it cannot collide with an id of the server
+        val localUser = user.copy(id = UUID.randomUUID().hashCode() or Int.MIN_VALUE)
+        val changeId = save(localUser, ChangeType.CREATE)
+        cacheEventBus.emit(CacheInvalidationEvent.InvalidateAll)
+        return sendNow(changeId)
     }
 
-    /**
-     * Optimistic Update (Optimization #3)
-     * Updates DB immediately for instant UI feedback
-     * Then syncs with network in background
-     */
+    /** The change is visible in the UI at once and is sent right away if the device is online. */
     override suspend fun updateUser(user: User): Boolean {
-        // Step 1: Update local DB immediately (instant UI update)
-        queueUpdateUser(user)
+        val changeId = save(user, ChangeType.UPDATE)
         cacheEventBus.emit(CacheInvalidationEvent.UserUpdated(user.id))
-        Timber.d("Optimistic update: Updated user ${user.id} locally")
-
-        // Step 2: Sync with network in background
-        if (networkMonitor.isOnline.first()) {
-            try {
-                networkDataSource.updateUser(user.id, CreateUserRequest(user.name, DEFAULT_JOB))
-                Timber.d("Optimistic update: Network sync successful for user ${user.id}")
-                // Sync again to get any server-side changes
-                sync()
-            } catch (e: Exception) {
-                Timber.w(e, "Optimistic update: Network sync failed for user ${user.id}, will retry later")
-                // Change is already queued, will sync later
-            }
-        }
-        return true
+        return sendNow(changeId)
     }
 
-    /**
-     * Optimistic Delete (Optimization #3)
-     * Deletes from DB immediately for instant UI feedback
-     * Then syncs with network in background
-     */
+    /** The user disappears from the UI at once; the server is told right away if the device is online. */
     override suspend fun deleteUser(id: Int): Boolean {
-        // Step 1: Delete from local DB immediately (instant UI update)
-        queueDeleteUser(id)
-        cacheEventBus.emit(CacheInvalidationEvent.UserDeleted(id))
-        Timber.d("Optimistic delete: Deleted user $id locally")
-
-        // Step 2: Sync with network in background
-        if (networkMonitor.isOnline.first()) {
-            try {
-                networkDataSource.deleteUser(id)
-                Timber.d("Optimistic delete: Network sync successful for user $id")
-                sync()
-            } catch (e: Exception) {
-                Timber.w(e, "Optimistic delete: Network sync failed for user $id, will retry later")
-                // Change is already queued, will sync later
-            }
+        val changeId = localTransaction.run {
+            val name = userDao.getUserById(id)?.name
+            userDao.deleteUser(User(id = id))
+            userChangeDao.insert(UserChange(userId = id, type = ChangeType.DELETE, name = name))
         }
-        return true
+        cacheEventBus.emit(CacheInvalidationEvent.UserDeleted(id))
+        return sendNow(changeId)
     }
 
-    private suspend fun queueCreateUser(user: User) {
-        val tempId = UUID.randomUUID().hashCode()
-        userDao.upsertUser(
-            user.copy(id = tempId)
-        )
-        userChangeDao.insert(
-            UserChange(
-                userId = tempId,
-                type = ChangeType.CREATE,
-                name = user.name,
-                job = DEFAULT_JOB
-            )
-        )
+    override suspend fun retryRefusedChanges() {
+        userChangeDao.clearRefusals()
+        sync()
     }
 
-    private suspend fun queueUpdateUser(user: User) {
+    override suspend fun discardRefusedChanges() {
+        localTransaction.run {
+            val queue = userChangeDao.getAll()
+            val refused = queue.compacted().filter { it.isRefused }
+            val refusedUserIds = refused.map { it.userId }.toSet()
+            userChangeDao.delete(queue.filter { it.userId in refusedUserIds }.map { it.id })
+            // Nobody else knows a user the server refused to create
+            refused.filter { it.type == ChangeType.CREATE }.forEach { userDao.deleteUser(User(id = it.userId)) }
+        }
+        cacheEventBus.emit(CacheInvalidationEvent.InvalidateAll)
+        sync()
+    }
+
+    /** Stores the user and the queued change together, so neither can exist without the other. */
+    private suspend fun save(user: User, type: ChangeType): Long = localTransaction.run {
         userDao.upsertUser(user)
         userChangeDao.insert(
             UserChange(
                 userId = user.id,
-                type = ChangeType.UPDATE,
+                type = type,
                 name = user.name,
-                job = DEFAULT_JOB
+                job = DEFAULT_JOB,
+                email = user.email,
+                firstName = user.firstName,
+                lastName = user.lastName,
+                avatar = user.avatar
             )
         )
     }
 
-    private suspend fun queueDeleteUser(id: Int) {
-        userDao.deleteUser(User(id = id))
-        userChangeDao.insert(UserChange(userId = id, type = ChangeType.DELETE))
+    /** @return false if the server refused the change; an unsent change is not a failure */
+    private suspend fun sendNow(changeId: Long): Boolean {
+        if (!networkMonitor.isOnline.first()) return true
+        sync()
+        return userChangeDao.getAll().none { it.id == changeId && it.isRefused }
     }
 
-    private suspend fun processOfflineChanges() {
-        val pendingChanges = userChangeDao.getAll()
-        Timber.d("Processing ${pendingChanges.size} offline changes")
-        var processedCount = 0
+    private suspend fun pushQueuedChanges() {
+        val waiting = compactQueue().filterNot { it.isRefused }
+        Timber.d("Pushing ${waiting.size} queued changes")
 
-        pendingChanges.forEach { change ->
+        waiting.forEach { change ->
             try {
-                Timber.d("Processing offline change: ${change.type} for user ${change.userId}")
-                when (change.type) {
-                    ChangeType.CREATE -> {
-                        networkDataSource.createUser(
-                            CreateUserRequest(
-                                requireNotNull(change.name) { "name is required for CREATE change" },
-                                requireNotNull(change.job) { "job is required for CREATE change" }
-                            )
-                        )
-                        Timber.d("Successfully processed CREATE for user ${change.userId}")
-                    }
-                    ChangeType.UPDATE -> {
-                        networkDataSource.updateUser(
-                            change.userId,
-                            CreateUserRequest(
-                                requireNotNull(change.name) { "name is required for UPDATE change" },
-                                requireNotNull(change.job) { "job is required for UPDATE change" }
-                            )
-                        )
-                        Timber.d("Successfully processed UPDATE for user ${change.userId}")
-                    }
-                    ChangeType.DELETE -> {
-                        networkDataSource.deleteUser(change.userId)
-                        Timber.d("Successfully processed DELETE for user ${change.userId}")
-                    }
-                }
-                // Dequeue each change as soon as the server has it, even if this run is being stopped
-                // (WorkManager cancels the worker when the network drops), so it is not pushed again.
-                withContext(NonCancellable) { userChangeDao.delete(listOf(change.id)) }
-                processedCount++
+                push(change)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Timber.e(e, "Failed to process offline change: $change")
+                val refusedCode = e.permanentRefusalCode()
+                if (refusedCode == null) {
+                    Timber.w(e, "${change.type} for user ${change.userId} stays queued")
+                } else {
+                    Timber.w("${change.type} for user ${change.userId} refused with HTTP $refusedCode")
+                    userChangeDao.markRefused(change.id, refusedCode)
+                }
             }
         }
-        Timber.d("Pushed and dequeued $processedCount offline changes")
     }
+
+    private suspend fun compactQueue(): List<UserChange> = localTransaction.run {
+        val queue = userChangeDao.getAll()
+        val compacted = queue.compacted()
+        val replaced = queue.map { it.id } - compacted.map { it.id }.toSet()
+        if (replaced.isNotEmpty()) userChangeDao.delete(replaced)
+        (compacted - queue.toSet()).forEach { userChangeDao.update(it) }
+        compacted
+    }
+
+    private suspend fun push(change: UserChange) {
+        val serverId = when (change.type) {
+            ChangeType.CREATE -> networkDataSource.createUser(change.toRequest())
+            ChangeType.UPDATE -> {
+                networkDataSource.updateUser(change.userId, change.toRequest())
+                null
+            }
+            ChangeType.DELETE -> {
+                networkDataSource.deleteUser(change.userId)
+                null
+            }
+        }
+        // Dequeue each change as soon as the server has it, even if this run is being stopped
+        // (WorkManager cancels the worker when the network drops), so it is not pushed again.
+        withContext(NonCancellable) {
+            localTransaction.run {
+                userChangeDao.delete(listOf(change.id))
+                if (serverId != null) adoptServerId(change.userId, serverId)
+            }
+        }
+    }
+
+    /** From now on the user created here is known by the server's id, also in later queued changes. */
+    private suspend fun adoptServerId(localId: Int, serverId: Int) {
+        userDao.getUserById(localId)?.let { localUser ->
+            userDao.deleteUser(localUser)
+            userDao.upsertUser(localUser.copy(id = serverId))
+        }
+        userChangeDao.reassign(localId, serverId)
+    }
+
+    private fun UserChange.toRequest() = CreateUserRequest(
+        name = requireNotNull(name) { "name is required for $type change" },
+        job = job ?: DEFAULT_JOB,
+        email = email,
+        firstName = firstName,
+        lastName = lastName,
+        avatar = avatar
+    )
 }

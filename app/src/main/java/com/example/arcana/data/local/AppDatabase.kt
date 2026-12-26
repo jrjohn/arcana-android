@@ -14,7 +14,7 @@ import com.example.arcana.domain.model.UserChange
         AnalyticsEventEntity::class,
         // new-feature:entities (tools/new-feature.sh inserts above this line)
     ],
-    version = 5, // new-feature:version
+    version = 6, // new-feature:version
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

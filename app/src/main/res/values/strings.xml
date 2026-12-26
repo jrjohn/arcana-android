@@ -11,15 +11,16 @@
     <string name="action_edit">Edit</string>
     <string name="action_refresh">Refresh</string>
     <string name="action_sync">Sync</string>
+    <string name="action_discard">Discard</string>
     <string name="action_sync_now">Sync Now</string>
 
     <!-- User Management -->
     <string name="user_created_success">User created successfully</string>
     <string name="user_updated_success">User updated successfully</string>
     <string name="user_deleted_success">User deleted successfully</string>
-    <string name="user_create_failed">Failed to create user</string>
-    <string name="user_update_failed">Failed to update user</string>
-    <string name="user_delete_failed">Failed to delete user</string>
+    <string name="user_create_failed">Failed to create user. Not saved on the server. See the unsent changes on the home screen.</string>
+    <string name="user_update_failed">Failed to update user. Not saved on the server. See the unsent changes on the home screen.</string>
+    <string name="user_delete_failed">Failed to delete user. Not saved on the server. See the unsent changes on the home screen.</string>
 
     <!-- Loading States -->
     <string name="loading_users">Loading users…</string>
@@ -67,6 +68,9 @@
     <string name="sync_status_failed">Sync failed: %1$s</string>
     <string name="sync_status_pending_changes">%1$d change waiting to sync</string>
     <string name="sync_status_pending_changes_plural">%1$d changes waiting to sync</string>
+    <string name="sync_refused_create">Create %1$s · HTTP %2$d</string>
+    <string name="sync_refused_update">Update %1$s · HTTP %2$d</string>
+    <string name="sync_refused_delete">Delete %1$s · HTTP %2$d</string>
     <string name="sync_status_last_synced">Last synced %1$s</string>
     <string name="sync_status_not_synced">Not synced yet</string>
 

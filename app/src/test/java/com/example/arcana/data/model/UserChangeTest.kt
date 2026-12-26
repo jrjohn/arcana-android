@@ -234,4 +234,33 @@ class UserChangeTest {
         assertEquals("Bob", name)
         assertEquals("QA", job)
     }
+
+    // ===================== compacted =====================
+
+    @Test
+    fun `compacted keeps the newest edit and fills fields it does not know from older ones`() {
+        val old = UserChange(id = 1, userId = 1, type = ChangeType.UPDATE, name = "A", email = "a@x.io", refusedCode = 422)
+        val new = UserChange(id = 3, userId = 1, type = ChangeType.UPDATE, name = "B")
+        val other = UserChange(id = 2, userId = 2, type = ChangeType.DELETE)
+
+        assertEquals(listOf(other, new.copy(email = "a@x.io")), listOf(old, other, new).compacted())
+    }
+
+    @Test
+    fun `compacted folds edits into a creation and drops what was created and deleted here`() {
+        val create = UserChange(id = 1, userId = -1, type = ChangeType.CREATE, name = "A", refusedCode = 400)
+        val edit = UserChange(id = 2, userId = -1, type = ChangeType.UPDATE, name = "B")
+        val delete = UserChange(id = 3, userId = -1, type = ChangeType.DELETE)
+
+        assertEquals(listOf(edit.copy(type = ChangeType.CREATE)), listOf(create, edit).compacted())
+        assertEquals(emptyList(), listOf(create, edit, delete).compacted())
+    }
+
+    @Test
+    fun `compacted turns edit then delete of a server user into the deletion`() {
+        val edit = UserChange(id = 1, userId = 1, type = ChangeType.UPDATE, name = "B")
+        val delete = UserChange(id = 2, userId = 1, type = ChangeType.DELETE)
+
+        assertEquals(listOf(delete), listOf(edit, delete).compacted())
+    }
 }

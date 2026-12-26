@@ -169,7 +169,16 @@ fun HomeScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(48.dp))
+                Spacer(modifier = Modifier.height(24.dp))
+
+                UnsentChangesCard(
+                    waitingCount = uiState.waitingChangeCount,
+                    refused = uiState.refusedChanges,
+                    onRetry = { viewModel.onEvent(HomeViewModel.Input.RetryRefusedChanges) },
+                    onDiscard = { viewModel.onEvent(HomeViewModel.Input.DiscardRefusedChanges) }
+                )
+
+                Spacer(modifier = Modifier.height(24.dp))
 
                 // Action button
                 Button(

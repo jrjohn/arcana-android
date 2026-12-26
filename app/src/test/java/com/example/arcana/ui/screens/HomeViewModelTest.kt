@@ -2,7 +2,9 @@ package com.example.arcana.ui.screens
 
 import app.cash.turbine.test
 import com.example.arcana.core.analytics.AnalyticsTracker
+import com.example.arcana.domain.model.ChangeType
 import com.example.arcana.domain.model.User
+import com.example.arcana.domain.model.UserChange
 import com.example.arcana.domain.service.UserService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -34,6 +36,7 @@ class HomeViewModelTest {
         Dispatchers.setMain(testDispatcher)
         userService = mock()
         analyticsTracker = mock()
+        whenever(userService.getUnsentChanges()).thenReturn(flowOf(emptyList()))
     }
 
     @After
@@ -109,5 +112,36 @@ class HomeViewModelTest {
 
         // Then
         verify(userService).getUsers()
+    }
+
+    @Test
+    fun `waiting and refused changes are shown apart`() = runTest {
+        val waiting = UserChange(id = 1, userId = 1, type = ChangeType.UPDATE, name = "Ada")
+        val refused = UserChange(id = 2, userId = 2, type = ChangeType.DELETE, name = "Bob", refusedCode = 403)
+        whenever(userService.getUsers()).thenReturn(flowOf(emptyList()))
+        whenever(userService.getTotalUserCount()).thenReturn(0)
+        whenever(userService.getUnsentChanges()).thenReturn(flowOf(listOf(waiting, refused)))
+
+        viewModel = HomeViewModel(userService, analyticsTracker)
+        advanceUntilIdle()
+
+        assertEquals(1, viewModel.output.value.waitingChangeCount)
+        assertEquals(listOf(refused), viewModel.output.value.refusedChanges)
+    }
+
+    @Test
+    fun `retry and discard reach the service`() = runTest {
+        whenever(userService.getUsers()).thenReturn(flowOf(emptyList()))
+        whenever(userService.getTotalUserCount()).thenReturn(0)
+        viewModel = HomeViewModel(userService, analyticsTracker)
+
+        viewModel.onEvent(HomeViewModel.Input.RetryRefusedChanges)
+        advanceUntilIdle()
+        verify(userService).retryRefusedChanges()
+
+        viewModel.onEvent(HomeViewModel.Input.DiscardRefusedChanges)
+        advanceUntilIdle()
+        verify(userService).discardRefusedChanges()
+        assertFalse(viewModel.output.value.isLoading)
     }
 }

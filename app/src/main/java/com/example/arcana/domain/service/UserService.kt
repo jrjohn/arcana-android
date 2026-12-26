@@ -1,6 +1,7 @@
 package com.example.arcana.domain.service
 
 import com.example.arcana.domain.model.User
+import com.example.arcana.domain.model.UserChange
 import kotlinx.coroutines.flow.Flow
 
 interface UserService {
@@ -12,6 +13,9 @@ interface UserService {
     suspend fun createUser(user: User): Boolean
     suspend fun updateUser(user: User): Boolean
     suspend fun deleteUser(id: Int): Boolean
+    fun getUnsentChanges(): Flow<List<UserChange>>
+    suspend fun retryRefusedChanges()
+    suspend fun discardRefusedChanges()
     suspend fun syncUsers(): Boolean
     fun invalidateCache()
 }

@@ -1,6 +1,7 @@
 package com.example.arcana.domain.service.impl
 
 import com.example.arcana.domain.model.User
+import com.example.arcana.domain.model.UserChange
 import com.example.arcana.domain.repository.CacheEventBus
 import com.example.arcana.domain.repository.CacheInvalidationEvent
 import com.example.arcana.domain.repository.DataRepository
@@ -46,6 +47,12 @@ class UserServiceImpl @Inject constructor(
     override suspend fun deleteUser(id: Int): Boolean {
         return dataRepository.deleteUser(id)
     }
+
+    override fun getUnsentChanges(): Flow<List<UserChange>> = dataRepository.getUnsentChanges()
+
+    override suspend fun retryRefusedChanges() = dataRepository.retryRefusedChanges()
+
+    override suspend fun discardRefusedChanges() = dataRepository.discardRefusedChanges()
 
     override suspend fun syncUsers(): Boolean {
         return synchronizer.sync()

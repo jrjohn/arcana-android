@@ -4,6 +4,7 @@ import com.example.arcana.domain.repository.CacheEventBus
 import com.example.arcana.domain.repository.CacheInvalidationEvent
 import com.example.arcana.domain.repository.DataRepository
 import com.example.arcana.domain.model.User
+import com.example.arcana.domain.model.UserChange
 import com.example.arcana.sync.Syncable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -205,6 +206,12 @@ class CachingDataRepository internal constructor(
         }
         return result
     }
+
+    override fun getUnsentChanges(): Flow<List<UserChange>> = delegate.getUnsentChanges()
+
+    override suspend fun retryRefusedChanges() = delegate.retryRefusedChanges()
+
+    override suspend fun discardRefusedChanges() = delegate.discardRefusedChanges()
 
     /**
      * Invalidates all page caches
