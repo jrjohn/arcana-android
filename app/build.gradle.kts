@@ -190,6 +190,8 @@ dependencies {
     testImplementation(libs.turbine)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.ui.test.junit4)
     testImplementation(libs.androidx.work.testing)
     testImplementation(libs.ktor.client.mock)
     // Hilt test component: real app modules with only the HTTP engine replaced

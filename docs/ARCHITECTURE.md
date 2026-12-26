@@ -28,7 +28,7 @@ All diagrams are available in Mermaid format in `/docs/architecture/`:
 2. **[Clean Architecture Layers](architecture/02-clean-architecture-layers.mmd)** - Layer separation and responsibilities
 3. **[Analytics System](architecture/03-analytics-system.mmd)** - AOP-based analytics architecture
 4. **[Data Flow](architecture/04-data-flow.mmd)** - Sequence diagram showing data flow
-5. **[Offline-First Sync](architecture/05-offline-first-sync.mmd)** - Sync strategy and conflict resolution
+5. **[Offline-First Sync](architecture/05-offline-first-sync.mmd)** - Sync strategy and unsent changes
 6. **[Dependency Graph](architecture/06-dependency-graph.mmd)** - Component dependencies
 
 ### Viewing Diagrams
@@ -122,19 +122,20 @@ Output: `app/build/docs/diagrams/*.png`
 ### 1. Offline-First Architecture
 
 ```
-User Action → Check Network
-    ├─ Online  → API Call → Update Local → Sync Cache
-    └─ Offline → Save Local → Queue Change → Return Optimistically
+User Action → Save Local + Queue Change (one transaction)
+    ├─ Online  → Sync now
+    └─ Offline → Return Optimistically, next sync sends it
 
-Background Sync (When Online):
-    → Get Queued Changes → Apply to API → Update Local → Clear Queue
+Sync (when online):
+    → Combine Queued Changes per User → Send Each → Remove It, Keep It or Mark It Refused
+    → Fetch Users → Update Local, except users with unsent changes
 ```
 
 **Benefits**:
 - ✅ App works without internet
 - ✅ Fast response times (local-first)
 - ✅ Automatic sync when online
-- ✅ Conflict resolution
+- ✅ An unsent change is never overwritten; the last writer wins on the server (no conflict detection, see the README section "Offline changes")
 
 ### 2. Cache Strategy
 
@@ -214,7 +215,8 @@ UI Updates Automatically (Flow)
 **When Online**:
 ```
 UI → ViewModel → Service → Repository
-    → API Call → Success → Sync Data → Update Local
+    → Save to Local + Queue Change → Sync (send queue, fetch users)
+    → Return false only if the server refused the change
 ```
 
 **When Offline**:
@@ -223,7 +225,7 @@ UI → ViewModel → Service → Repository
     → Save to Local → Queue Change → Return Success (Optimistic)
 
 Later (When Online):
-    Background Worker → Process Queue → Apply Changes to API
+    Background Worker or Manual Sync → Send Queue → Fetch Users
 ```
 
 ## Analytics System
@@ -328,4 +330,4 @@ Mark as Uploaded & Cleanup
 - [ ] Offline-first for media/images
 - [ ] Real-time sync with WebSockets
 - [ ] Encryption for sensitive data
-- [ ] Advanced conflict resolution strategies
+- [ ] Conflict detection (needs a version or timestamp from the API)

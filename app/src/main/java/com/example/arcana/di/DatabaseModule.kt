@@ -3,11 +3,14 @@ package com.example.arcana.di
 import android.content.Context
 import androidx.room.Room
 import androidx.room.migration.Migration
+import androidx.room.withTransaction
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.arcana.data.local.AppDatabase
+import com.example.arcana.data.local.LocalTransaction
 import com.example.arcana.data.local.UserChangeDao
 import com.example.arcana.data.local.UserDao
 import com.example.arcana.data.local.dao.AnalyticsEventDao
+import com.example.arcana.data.local.migration.MIGRATION_5_6
 import dagger.Module // NOSONAR kotlin:S1128
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -59,8 +62,8 @@ object DatabaseModule {
             AppDatabase::class.java,
             "arcana.db"
         )
-            .addMigrations(MIGRATION_3_4, MIGRATION_4_5) // new-feature:migrations
-            .fallbackToDestructiveMigration(dropAllTables = true) // Fallback only if migration fails
+            .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6) // new-feature:migrations
+            .fallbackToDestructiveMigration(dropAllTables = true) // Wipes the queue too: only for versions 1 and 2, so register a migration for every new version
             .build()
     }
 
@@ -72,6 +75,12 @@ object DatabaseModule {
     @Provides
     fun provideUserChangeDao(appDatabase: AppDatabase): UserChangeDao {
         return appDatabase.userChangeDao()
+    }
+
+    @Provides
+    @Singleton
+    fun provideLocalTransaction(appDatabase: AppDatabase): LocalTransaction = object : LocalTransaction {
+        override suspend fun <T> run(block: suspend () -> T): T = appDatabase.withTransaction { block() }
     }
 
     @Provides

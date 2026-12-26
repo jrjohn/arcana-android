@@ -4,8 +4,28 @@ import com.example.arcana.domain.model.User
 import com.example.arcana.data.remote.ApiService
 import com.example.arcana.data.remote.CreateUserRequest
 import com.example.arcana.data.remote.UserDto
+import io.ktor.client.plugins.ClientRequestException
+import io.ktor.http.HttpStatusCode
 import timber.log.Timber
 import javax.inject.Inject
+
+private val ALREADY_DELETED = setOf(HttpStatusCode.NotFound, HttpStatusCode.Gone)
+
+/** 4xx answers that ask the client to try the same request again later. */
+private val TEMPORARY_CLIENT_ERRORS = setOf(
+    HttpStatusCode.RequestTimeout,
+    HttpStatusCode.TooEarly,
+    HttpStatusCode.TooManyRequests
+)
+
+/**
+ * The HTTP status if the server refused the request for good (any 4xx except 408, 425 and 429).
+ * Null for everything that may work later: no connection, timeouts, 5xx.
+ */
+internal fun Throwable.permanentRefusalCode(): Int? =
+    (this as? ClientRequestException)?.response?.status
+        ?.takeUnless { it in TEMPORARY_CLIENT_ERRORS }
+        ?.value
 
 class UserNetworkDataSource @Inject constructor(
     private val apiService: ApiService,
@@ -31,10 +51,12 @@ class UserNetworkDataSource @Inject constructor(
         return Pair(response.data.map { it.toUser() }, response.totalPages)
     }
 
-    suspend fun createUser(request: CreateUserRequest) {
+    /** @return the id the server gave the new user, or null if the response has no usable id */
+    suspend fun createUser(request: CreateUserRequest): Int? {
         Timber.d("API Request: POST /users - name=${request.name}, job=${request.job}")
         val response = apiService.createUser(request)
         Timber.d("API Response: POST /users - id=${response.id}, name=${response.name}, createdAt=${response.createdAt}")
+        return response.id?.toIntOrNull()
     }
 
     suspend fun updateUser(id: Int, request: CreateUserRequest) {
@@ -43,9 +65,14 @@ class UserNetworkDataSource @Inject constructor(
         Timber.d("API Response: PUT /users/$id - name=${response.name}, job=${response.job}, updatedAt=${response.updatedAt}")
     }
 
+    /** Succeeds as well when the server no longer has the user: that is what the caller asked for. */
     suspend fun deleteUser(id: Int) {
         Timber.d("API Request: DELETE /users/$id")
-        apiService.deleteUser(id)
+        try {
+            apiService.deleteUser(id)
+        } catch (e: ClientRequestException) {
+            if (e.response.status !in ALREADY_DELETED) throw e
+        }
         Timber.d("API Response: DELETE /users/$id - Success")
     }
 }

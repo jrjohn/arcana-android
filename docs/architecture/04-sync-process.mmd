@@ -6,7 +6,7 @@ flowchart TD
 
     CheckOnline -->|Yes| ProcessChanges[Process Offline Changes]
 
-    ProcessChanges --> GetQueued[Get queued changes<br/>from UserChangeDao]
+    ProcessChanges --> GetQueued[Get queued changes<br/>one per user, refused ones left out]
     GetQueued --> HasChanges{Has queued<br/>changes?}
 
     HasChanges -->|Yes| LoopChanges[For each change]
@@ -21,7 +21,9 @@ flowchart TD
     SendDelete --> ChangeSuccess
 
     ChangeSuccess -->|Yes| RemoveQueued[Remove from queue]
-    ChangeSuccess -->|No| LogError[Log error, keep in queue]
+    ChangeSuccess -->|No answer, 5xx, 408, 425, 429| LogError[Log, keep in queue]
+    ChangeSuccess -->|Other 4xx| Refused[Mark refused, show on home screen]
+    Refused --> NextChange
 
     RemoveQueued --> NextChange{More<br/>changes?}
     LogError --> NextChange
@@ -40,28 +42,17 @@ flowchart TD
 
     IncrPage --> MorePages{currentPage <=<br/>totalPages?}
     MorePages -->|Yes| FetchLoop
-    MorePages -->|No| GetLocal[Get Local Users from DB]
+    MorePages -->|No| CompareLoop[For each network user]
 
-    GetLocal --> ResolveConflicts[Resolve Conflicts]
-
-    ResolveConflicts --> CompareLoop[For each network user]
-    CompareLoop --> FindLocal{Find matching<br/>local user?}
-
-    FindLocal -->|No| UseNetwork[Use network version]
-    FindLocal -->|Yes| CompareTimestamps{Compare<br/>updatedAt}
-
-    CompareTimestamps -->|Network newer| UseNetwork
-    CompareTimestamps -->|Local newer| UseLocal[Use local version]
-    CompareTimestamps -->|Same time| CompareVersion{Compare<br/>version?}
-
-    CompareVersion -->|Local higher| UseLocal
-    CompareVersion -->|Network higher/equal| UseNetwork
+    CompareLoop --> HasUnsent{Unsent change<br/>for this user?}
+    HasUnsent -->|Yes| UseLocal[Keep local version]
+    HasUnsent -->|No| UseNetwork[Use network version]
 
     UseNetwork --> NextUser{More<br/>users?}
     UseLocal --> NextUser
 
     NextUser -->|Yes| CompareLoop
-    NextUser -->|No| InsertDB[Insert resolved users<br/>into Room DB]
+    NextUser -->|No| InsertDB[Insert network users<br/>into Room DB]
 
     InsertDB --> EmitEvent[Emit CacheInvalidationEvent.<br/>SyncCompleted]
     EmitEvent --> InvalidateCaches[CachingDataRepository<br/>invalidates all caches]
@@ -81,6 +72,6 @@ flowchart TD
     classDef decisionClass fill:#fff9c4,stroke:#f57f17,stroke-width:2px
 
     class Success,RemoveQueued,InsertDB,EmitEvent,InvalidateCaches successClass
-    class SkipSync,End,LogError,CatchError,LogFail errorClass
-    class ProcessChanges,FetchData,GetLocal,ResolveConflicts,APICall processClass
-    class CheckOnline,HasChanges,CheckType,ChangeSuccess,NextChange,MorePages,FindLocal,CompareTimestamps,CompareVersion,NextUser decisionClass
+    class SkipSync,End,LogError,Refused,CatchError,LogFail errorClass
+    class ProcessChanges,FetchData,APICall processClass
+    class CheckOnline,HasChanges,CheckType,ChangeSuccess,NextChange,MorePages,HasUnsent,NextUser decisionClass

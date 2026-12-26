@@ -11,15 +11,16 @@
     <string name="action_edit">Editar</string>
     <string name="action_refresh">Actualizar</string>
     <string name="action_sync">Sincronizar</string>
+    <string name="action_discard">Descartar</string>
     <string name="action_sync_now">Sincronizar ahora</string>
 
     <!-- User Management -->
     <string name="user_created_success">Usuario creado exitosamente</string>
     <string name="user_updated_success">Usuario actualizado exitosamente</string>
     <string name="user_deleted_success">Usuario eliminado exitosamente</string>
-    <string name="user_create_failed">Error al crear usuario</string>
-    <string name="user_update_failed">Error al actualizar usuario</string>
-    <string name="user_delete_failed">Error al eliminar usuario</string>
+    <string name="user_create_failed">Error al crear usuario. No se guardó en el servidor. Consulte los cambios sin enviar en la pantalla de inicio.</string>
+    <string name="user_update_failed">Error al actualizar usuario. No se guardó en el servidor. Consulte los cambios sin enviar en la pantalla de inicio.</string>
+    <string name="user_delete_failed">Error al eliminar usuario. No se guardó en el servidor. Consulte los cambios sin enviar en la pantalla de inicio.</string>
 
     <!-- Loading States -->
     <string name="loading_users">Cargando usuarios…</string>
@@ -67,6 +68,9 @@
     <string name="sync_status_failed">Sincronización fallida: %1$s</string>
     <string name="sync_status_pending_changes">%1$d cambio esperando sincronizar</string>
     <string name="sync_status_pending_changes_plural">%1$d cambios esperando sincronizar</string>
+    <string name="sync_refused_create">Crear %1$s · HTTP %2$d</string>
+    <string name="sync_refused_update">Actualizar %1$s · HTTP %2$d</string>
+    <string name="sync_refused_delete">Eliminar %1$s · HTTP %2$d</string>
     <string name="sync_status_last_synced">Última sincronización %1$s</string>
     <string name="sync_status_not_synced">Aún no sincronizado</string>
 

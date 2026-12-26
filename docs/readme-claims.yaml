@@ -1,5 +1,5 @@
 # README claim -> wiring + tests ledger, checked by arch-qube rule `readme-claims` (#23).
-# Format: arcana-arch-qube docs/readme-claims.md. Re-verified against origin/main 2026-12-10.
+# Format: arcana-arch-qube docs/readme-claims.md. Re-verified against origin/main 2026-12-10; offline-first and sync-on-demand 2026-12-26.
 version: 1
 claims:
   - id: user-crud
@@ -16,8 +16,18 @@ claims:
     wired:
       - symbol: OfflineFirstDataRepository
         from: app/src/main/java/com/example/arcana/di/RepositoryModule.kt
+      - symbol: LocalTransaction
+        from: app/src/main/java/com/example/arcana/di/DatabaseModule.kt
+      - symbol: MIGRATION_5_6
+        from: app/src/main/java/com/example/arcana/di/DatabaseModule.kt
+      - symbol: RetryRefusedChanges
+        from: app/src/main/java/com/example/arcana/ui/screens/HomeScreen.kt
     tests:
       - app/src/test/java/com/example/arcana/data/repository/OfflineFirstDataRepositoryTest.kt
+      - app/src/test/java/com/example/arcana/data/offline/OfflineChangesDeliveryTest.kt
+      - app/src/test/java/com/example/arcana/data/offline/RefusedChangesTest.kt
+      - app/src/test/java/com/example/arcana/data/local/UserChangeMigrationTest.kt
+      - app/src/test/java/com/example/arcana/ui/screens/UnsentChangesCardTest.kt
   - id: sync-on-demand
     readme: "Sync on demand** - Offline changes are queued"
     wired:
@@ -26,6 +36,7 @@ claims:
       - syncUsers
     tests:
       - app/src/test/java/com/example/arcana/sync/SyncManagerTest.kt
+      - app/src/test/java/com/example/arcana/data/offline/OfflineChangesDeliveryTest.kt
   - id: periodic-background-sync
     readme: "Periodic Background Sync** - app start schedules one unique WorkManager job"
     wired:

@@ -10,6 +10,7 @@ import com.example.arcana.core.analytics.annotations.TrackScreen
 import com.example.arcana.core.analytics.trackFlow
 import com.example.arcana.core.analytics.trackSync
 import com.example.arcana.domain.model.User
+import com.example.arcana.domain.model.UserChange
 import com.example.arcana.domain.service.UserService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
@@ -40,6 +42,8 @@ class HomeViewModel @Inject constructor(
         data object LoadUsers : Input
         data object SyncData : Input
         data object Refresh : Input
+        data object RetryRefusedChanges : Input
+        data object DiscardRefusedChanges : Input
     }
 
     // ============================================
@@ -51,7 +55,9 @@ class HomeViewModel @Inject constructor(
     data class Output(
         val users: List<User> = emptyList(),
         val totalUserCount: Int = 0,
-        val isLoading: Boolean = false
+        val isLoading: Boolean = false,
+        val waitingChangeCount: Int = 0,
+        val refusedChanges: List<UserChange> = emptyList()
     )
 
     // ============================================
@@ -74,6 +80,7 @@ class HomeViewModel @Inject constructor(
         // Screen view automatically tracked via @TrackScreen annotation
         onEvent(Input.LoadUsers)
         onEvent(Input.SyncData)
+        observeUnsentChanges()
     }
 
     // ============================================
@@ -84,6 +91,8 @@ class HomeViewModel @Inject constructor(
             is Input.LoadUsers -> loadUsers()
             is Input.SyncData -> syncData()
             is Input.Refresh -> refresh()
+            is Input.RetryRefusedChanges -> settleRefusedChanges { userService.retryRefusedChanges() }
+            is Input.DiscardRefusedChanges -> settleRefusedChanges { userService.discardRefusedChanges() }
         }
     }
 
@@ -101,7 +110,7 @@ class HomeViewModel @Inject constructor(
                 onData = { users -> mapOf(Params.ITEM_COUNT to users.size.toString()) }
             )
             .onEach { users ->
-                _output.value = _output.value.copy(users = users)
+                _output.update { it.copy(users = users) }
             }
             .catch { _ ->
                 viewModelScope.launch {
@@ -111,9 +120,30 @@ class HomeViewModel @Inject constructor(
             .launchIn(viewModelScope)
     }
 
+    private fun observeUnsentChanges() {
+        userService.getUnsentChanges()
+            .onEach { changes ->
+                val (refused, waiting) = changes.partition { it.isRefused }
+                _output.update { it.copy(waitingChangeCount = waiting.size, refusedChanges = refused) }
+            }
+            .catch { error -> Timber.e(error, "Could not read the unsent changes") }
+            .launchIn(viewModelScope)
+    }
+
+    private fun settleRefusedChanges(action: suspend () -> Unit) {
+        viewModelScope.launch {
+            _output.update { it.copy(isLoading = true) }
+            try {
+                action()
+            } finally {
+                _output.update { it.copy(isLoading = false) }
+            }
+        }
+    }
+
     private fun syncData() {
         viewModelScope.launch {
-            _output.value = _output.value.copy(isLoading = true)
+            _output.update { it.copy(isLoading = true) }
 
             // Use trackSync extension for automatic sync event tracking
             val syncSuccessful = try {
@@ -136,10 +166,7 @@ class HomeViewModel @Inject constructor(
 
             // Fetch total user count from API
             val totalCount = userService.getTotalUserCount()
-            _output.value = _output.value.copy(
-                isLoading = false,
-                totalUserCount = totalCount
-            )
+            _output.update { it.copy(isLoading = false, totalUserCount = totalCount) }
         }
     }
 

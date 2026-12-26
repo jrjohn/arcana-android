@@ -1,6 +1,7 @@
 package com.example.arcana.data.repository
 
 import com.example.arcana.core.common.NetworkMonitor
+import com.example.arcana.data.local.LocalTransaction
 import com.example.arcana.data.local.UserChangeDao
 import com.example.arcana.data.local.UserDao
 import com.example.arcana.domain.model.ChangeType
@@ -62,9 +63,26 @@ class OfflineFirstDataRepositoryTest {
         // The repository's init block launches a coroutine that collects userDao.getUsers().
         // We must stub it before constructing the repository to avoid UncaughtExceptionsBeforeTest.
         whenever(userDao.getUsers()).thenReturn(flowOf(emptyList()))
+        // A queue that behaves like the table; tests that need fixed content stub getAll() themselves
+        val queue = mutableListOf<UserChange>()
+        userChangeDao.stub {
+            onBlocking { getAll() } doAnswer { queue.toList() }
+            onBlocking { insert(any()) } doAnswer { call ->
+                val change = call.getArgument<UserChange>(0).copy(id = queue.size + 1L)
+                queue += change
+                change.id
+            }
+            onBlocking { delete(any()) } doAnswer { call ->
+                queue.removeAll { it.id in call.getArgument<List<Long>>(0) }
+                Unit
+            }
+        }
         repository = OfflineFirstDataRepository(
             userDao,
             userChangeDao,
+            object : LocalTransaction {
+                override suspend fun <T> run(block: suspend () -> T): T = block()
+            },
             networkDataSource,
             networkMonitor,
             cacheEventBus
@@ -72,6 +90,8 @@ class OfflineFirstDataRepositoryTest {
         // Reset invocation counters so init-block calls don't pollute individual test verifications.
         clearInvocations(userDao, userChangeDao, networkDataSource, networkMonitor, cacheEventBus)
     }
+
+    private fun User.asRequest() = CreateUserRequest(name, "Developer", email, firstName, lastName, avatar)
 
     // ==================== getUsers Tests ====================
 
@@ -195,17 +215,16 @@ class OfflineFirstDataRepositoryTest {
         // Given
         val newUser = User(id = 0, firstName = "New", lastName = "User", email = "new@example.com")
         whenever(networkMonitor.isOnline).thenReturn(flowOf(true))
-        whenever(networkDataSource.createUser(any())).thenReturn(Unit)
+        whenever(networkDataSource.createUser(any())).thenReturn(3)
         whenever(networkDataSource.getUsersPage(1)).thenReturn(Pair(testUsers, 1))
-        whenever(userDao.getUsers()).thenReturn(flowOf(emptyList())) // For conflict resolution
-        whenever(userChangeDao.getAll()).thenReturn(emptyList())
+        whenever(userDao.getUsers()).thenReturn(flowOf(emptyList()))
 
         // When
         val result = repository.createUser(newUser)
 
         // Then
         assertTrue(result)
-        verify(networkDataSource).createUser(CreateUserRequest(newUser.name, "Developer"))
+        verify(networkDataSource).createUser(newUser.asRequest())
         verify(userDao).insertUsers(testUsers)
     }
 
@@ -221,7 +240,8 @@ class OfflineFirstDataRepositoryTest {
         val result = repository.createUser(newUser)
 
         // Then
-        assertFalse(result)
+        // Kept on the device and sent later, exactly like a creation made offline: not a failure.
+        assertTrue(result)
         verify(userDao).upsertUser(any())
         verify(userChangeDao).insert(any())
     }
@@ -251,15 +271,14 @@ class OfflineFirstDataRepositoryTest {
         whenever(networkMonitor.isOnline).thenReturn(flowOf(true))
         whenever(networkDataSource.updateUser(any(), any())).thenReturn(Unit)
         whenever(networkDataSource.getUsersPage(1)).thenReturn(Pair(testUsers, 1))
-        whenever(userDao.getUsers()).thenReturn(flowOf(emptyList())) // For conflict resolution
-        whenever(userChangeDao.getAll()).thenReturn(emptyList())
+        whenever(userDao.getUsers()).thenReturn(flowOf(emptyList()))
 
         // When
         val result = repository.updateUser(updatedUser)
 
         // Then
         assertTrue(result)
-        verify(networkDataSource).updateUser(updatedUser.id, CreateUserRequest(updatedUser.name, "Developer"))
+        verify(networkDataSource).updateUser(updatedUser.id, updatedUser.asRequest())
         verify(userDao).insertUsers(testUsers)
     }
 
@@ -307,8 +326,7 @@ class OfflineFirstDataRepositoryTest {
         whenever(networkMonitor.isOnline).thenReturn(flowOf(true))
         whenever(networkDataSource.deleteUser(userId)).thenReturn(Unit)
         whenever(networkDataSource.getUsersPage(1)).thenReturn(Pair(testUsers, 1))
-        whenever(userDao.getUsers()).thenReturn(flowOf(emptyList())) // For conflict resolution
-        whenever(userChangeDao.getAll()).thenReturn(emptyList())
+        whenever(userDao.getUsers()).thenReturn(flowOf(emptyList()))
 
         // When
         val result = repository.deleteUser(userId)
@@ -366,13 +384,13 @@ class OfflineFirstDataRepositoryTest {
         whenever(networkMonitor.isOnline).thenReturn(flowOf(true))
         whenever(userChangeDao.getAll()).thenReturn(emptyList())
         whenever(networkDataSource.getUsersPage(1)).thenReturn(Pair(testUsers, 1))
-        whenever(userDao.getUsers()).thenReturn(flowOf(emptyList())) // For conflict resolution
+        whenever(userDao.getUsers()).thenReturn(flowOf(emptyList()))
         // When
         val result = repository.sync()
 
         // Then
         assertTrue(result)
-        verify(userChangeDao).getAll()
+        verify(userChangeDao, atLeastOnce()).getAll()
         verify(networkDataSource).getUsersPage(1)
         verify(userDao).insertUsers(testUsers)
     }
@@ -402,9 +420,9 @@ class OfflineFirstDataRepositoryTest {
         )
         whenever(networkMonitor.isOnline).thenReturn(flowOf(true))
         whenever(userChangeDao.getAll()).thenReturn(listOf(pendingChange))
-        whenever(networkDataSource.createUser(any())).thenReturn(Unit)
+        whenever(networkDataSource.createUser(any())).thenReturn(3)
         whenever(networkDataSource.getUsersPage(1)).thenReturn(Pair(testUsers, 1))
-        whenever(userDao.getUsers()).thenReturn(flowOf(emptyList())) // For conflict resolution
+        whenever(userDao.getUsers()).thenReturn(flowOf(emptyList()))
 
         // When
         val result = repository.sync()
@@ -429,7 +447,7 @@ class OfflineFirstDataRepositoryTest {
         whenever(userChangeDao.getAll()).thenReturn(listOf(pendingChange))
         whenever(networkDataSource.updateUser(any(), any())).thenReturn(Unit)
         whenever(networkDataSource.getUsersPage(1)).thenReturn(Pair(testUsers, 1))
-        whenever(userDao.getUsers()).thenReturn(flowOf(emptyList())) // For conflict resolution
+        whenever(userDao.getUsers()).thenReturn(flowOf(emptyList()))
 
         // When
         val result = repository.sync()
@@ -452,7 +470,7 @@ class OfflineFirstDataRepositoryTest {
         whenever(userChangeDao.getAll()).thenReturn(listOf(pendingChange))
         whenever(networkDataSource.deleteUser(any())).thenReturn(Unit)
         whenever(networkDataSource.getUsersPage(1)).thenReturn(Pair(testUsers, 1))
-        whenever(userDao.getUsers()).thenReturn(flowOf(emptyList())) // For conflict resolution
+        whenever(userDao.getUsers()).thenReturn(flowOf(emptyList()))
         // When
         val result = repository.sync()
 
@@ -474,7 +492,7 @@ class OfflineFirstDataRepositoryTest {
             .whenever(networkDataSource).deleteUser(1)
         whenever(networkDataSource.deleteUser(2)).thenReturn(Unit)
         whenever(networkDataSource.getUsersPage(1)).thenReturn(Pair(testUsers, 1))
-        whenever(userDao.getUsers()).thenReturn(flowOf(emptyList())) // For conflict resolution
+        whenever(userDao.getUsers()).thenReturn(flowOf(emptyList()))
         // When
         val result = repository.sync()
 
@@ -517,7 +535,7 @@ class OfflineFirstDataRepositoryTest {
                 Unit
             }
         }
-        networkDataSource.stub { onBlocking { createUser(any()) } doSuspendableAnswer { delay(1_000) } }
+        networkDataSource.stub { onBlocking { createUser(any()) } doSuspendableAnswer { delay(1_000); 3 } }
 
         // When the background worker and a user-triggered sync run together
         val results = listOf(async { repository.sync() }, async { repository.sync() }).awaitAll()
