@@ -1,6 +1,7 @@
 package com.example.arcana.domain.repository.impl
 
 import com.example.arcana.data.repository.impl.CachingDataRepository
+import com.example.arcana.di.RepositoryModule
 import com.example.arcana.domain.model.User
 import com.example.arcana.domain.repository.CacheEventBus
 import com.example.arcana.domain.repository.CacheInvalidationEvent
@@ -16,6 +17,7 @@ import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import kotlin.test.assertEquals
@@ -89,6 +91,83 @@ class CachingDataRepositoryTest {
         assertEquals(page2Data, result2.getOrNull())
         verify(delegate).getUsersPage(1)
         verify(delegate).getUsersPage(2)
+    }
+
+    @Test
+    fun `getUsersPage answers from the cache until the entry is older than five minutes`() = runTest {
+        var time = 0L
+        val repo = CachingDataRepository(delegate, cacheEventBus, backgroundScope) { time }
+        whenever(delegate.getUsersPage(1)).thenReturn(Result.success(Pair(listOf(testUser1), 1)))
+        repo.getUsersPage(1)
+        whenever(delegate.getUsersPage(1)).thenReturn(Result.success(Pair(testUsers, 1)))
+
+        time = 5 * 60 * 1000L
+        assertEquals(listOf(testUser1), repo.getUsersPage(1).getOrNull()?.first)
+        verify(delegate, times(1)).getUsersPage(1)
+
+        time += 1
+        assertEquals(testUsers, repo.getUsersPage(1).getOrNull()?.first)
+        verify(delegate, times(2)).getUsersPage(1)
+    }
+
+    @Test
+    fun `getUsersPage does not cache a failure`() = runTest {
+        whenever(delegate.getUsersPage(1)).thenReturn(Result.failure(RuntimeException("Network error")))
+        repository.getUsersPage(1)
+        whenever(delegate.getUsersPage(1)).thenReturn(Result.success(Pair(testUsers, 1)))
+
+        assertEquals(testUsers, repository.getUsersPage(1).getOrNull()?.first)
+    }
+
+    @Test
+    fun `a full page cache drops the page that was not used for longest`() = runTest {
+        for (page in 1..21) {
+            whenever(delegate.getUsersPage(page)).thenReturn(Result.success(Pair(testUsers, 21)))
+        }
+        for (page in 1..20) repository.getUsersPage(page)
+        repository.getUsersPage(1) // page 2 is now the one not used for longest
+        repository.getUsersPage(21)
+
+        repository.getUsersPage(1)
+        verify(delegate, times(1)).getUsersPage(1)
+        repository.getUsersPage(2)
+        verify(delegate, times(2)).getUsersPage(2)
+    }
+
+    @Test
+    fun `deleteUser drops the cached pages`() = runTest {
+        whenever(delegate.deleteUser(1)).thenReturn(true)
+        whenever(delegate.getUsersPage(1)).thenReturn(Result.success(Pair(testUsers, 1)))
+        repository.getUsersPage(1)
+
+        repository.deleteUser(1)
+
+        repository.getUsersPage(1)
+        verify(delegate, times(2)).getUsersPage(1)
+    }
+
+    @Test
+    fun `the repository the app injects caches pages`() = runTest {
+        val injected = RepositoryModule.provideCachedDataRepository(delegate, cacheEventBus)
+        whenever(delegate.getUsersPage(1)).thenReturn(Result.success(Pair(testUsers, 1)))
+
+        injected.getUsersPage(1)
+        injected.getUsersPage(1)
+
+        verify(delegate, times(1)).getUsersPage(1)
+    }
+
+    @Test
+    fun `getTotalUserCount is fetched again after five minutes`() = runTest {
+        var time = 0L
+        val repo = CachingDataRepository(delegate, cacheEventBus, backgroundScope) { time }
+        whenever(delegate.getTotalUserCount()).thenReturn(5, 6)
+
+        assertEquals(5, repo.getTotalUserCount())
+        time = 5 * 60 * 1000L
+        assertEquals(5, repo.getTotalUserCount())
+        time += 1
+        assertEquals(6, repo.getTotalUserCount())
     }
 
     // ========== getTotalUserCount Tests ==========

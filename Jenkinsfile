@@ -9,6 +9,10 @@
 //   * Release AAB/APK + Arch Qube Metrics gated `when { branch 'main' }` — PRs skip release signing/push
 //   * SonarQube gets pullrequest.* params on PRs       — PR-decoration in Sonar UI
 
+// Required stages fail the build. Only two steps may fail without that, and
+// JenkinsfileTest.kt keeps it so: a safe-qube score below its threshold (a critical finding does
+// fail the build), and the metrics upload.
+
 pipeline {
     // agent none at the top on purpose: the executor is taken by the "Android CI" wrapper
     // stage below, i.e. only AFTER lock('ci-android-build') is acquired. With `agent any`
@@ -169,7 +173,7 @@ pipeline {
             }
             post {
                 always {
-                    junit allowEmptyResults: true, testResults: 'app/build/test-results/**/*.xml'
+                    junit testResults: 'app/build/test-results/**/*.xml'
                 }
             }
         }
@@ -236,50 +240,52 @@ pipeline {
             }
         }
 
-        stage("Fastlane CI") {
+        stage("Fastlane Lint") {
+            // Blocking. Lint only: the unit tests already ran in "Unit Tests with Coverage".
             steps {
-                catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE') {
-                    sh "docker compose -f docker-compose.ci.yml run --rm android-fastlane"
-                }
+                sh "docker compose -f docker-compose.ci.yml run --rm android-fastlane"
             }
         }
 
         stage("Build Release AAB") {
             // Release signing pulls keystore from credentials — only run on main builds.
+            // Blocking: without a signed AAB this build cannot be released.
             when { branch 'main' }
             steps {
-                catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE') {
-                    withCredentials([
-                        file(credentialsId: 'android-keystore', variable: 'KEYSTORE_FILE'),
-                        string(credentialsId: 'android-key-alias', variable: 'KEY_ALIAS'),
-                        string(credentialsId: 'android-key-password', variable: 'KEY_PASSWORD'),
-                        string(credentialsId: 'android-store-password', variable: 'STORE_PASSWORD')
-                    ]) {
-                        // This compose talks to the HOST docker daemon, so bind-mount
-                        // source paths resolve on the host, not in this jenkins container
-                        // — `- .:/project` shadowed the baked Gemfile and
-                        // `- ./keystore.jks:...` couldn't be seen by the host daemon
-                        // (#42/#43/#49/#50). So mount NO workspace path: the image bakes
-                        // /project (source + Gemfile + bundle), the keystore is passed as
-                        // base64 the container decodes in-place, and the signed AAB is
-                        // pulled back with `docker cp` (CLI-side copy, no path mount).
-                        sh '''
-                            set -e
-                            docker rm -f arcana-aab-build-${BUILD_NUMBER} 2>/dev/null || true
-                            KEYSTORE_B64="$(base64 -w0 "$KEYSTORE_FILE")" \
-                            KEY_ALIAS="$KEY_ALIAS" KEY_PASSWORD="$KEY_PASSWORD" STORE_PASSWORD="$STORE_PASSWORD" \
-                                docker compose -f docker-compose.ci.yml run --name arcana-aab-build-${BUILD_NUMBER} android-aab
-                            mkdir -p app/build/outputs/bundle/release app/build/outputs/mapping/release
-                            docker cp arcana-aab-build-${BUILD_NUMBER}:/project/app/build/outputs/bundle/release/. app/build/outputs/bundle/release/ || true
-                            docker cp arcana-aab-build-${BUILD_NUMBER}:/project/app/build/outputs/mapping/release/mapping.txt app/build/outputs/mapping/release/ || true
-                            docker rm -f arcana-aab-build-${BUILD_NUMBER} 2>/dev/null || true
-                        '''
-                    }
+                withCredentials([
+                    file(credentialsId: 'android-keystore', variable: 'KEYSTORE_FILE'),
+                    string(credentialsId: 'android-key-alias', variable: 'KEY_ALIAS'),
+                    string(credentialsId: 'android-key-password', variable: 'KEY_PASSWORD'),
+                    string(credentialsId: 'android-store-password', variable: 'STORE_PASSWORD')
+                ]) {
+                    // This compose talks to the HOST docker daemon, so bind-mount
+                    // source paths resolve on the host, not in this jenkins container
+                    // — `- .:/project` shadowed the baked Gemfile and
+                    // `- ./keystore.jks:...` couldn't be seen by the host daemon
+                    // (#42/#43/#49/#50). So mount NO workspace path: the image bakes
+                    // /project (source + Gemfile + bundle), the keystore is passed as
+                    // base64 the container decodes in-place, and the signed AAB is
+                    // pulled back with `docker cp` (CLI-side copy, no path mount).
+                    sh '''
+                        set -e
+                        # Also after a failure: the container holds the signing or upload key
+                        trap 'docker rm -f arcana-aab-build-${BUILD_NUMBER} >/dev/null 2>&1 || true' EXIT
+                        docker rm -f arcana-aab-build-${BUILD_NUMBER} 2>/dev/null || true
+                        KEYSTORE_B64="$(base64 -w0 "$KEYSTORE_FILE")" \
+                        KEY_ALIAS="$KEY_ALIAS" KEY_PASSWORD="$KEY_PASSWORD" STORE_PASSWORD="$STORE_PASSWORD" \
+                            docker compose -f docker-compose.ci.yml run --name arcana-aab-build-${BUILD_NUMBER} android-aab
+                        mkdir -p app/build/outputs/bundle/release app/build/outputs/mapping/release
+                        docker cp arcana-aab-build-${BUILD_NUMBER}:/project/app/build/outputs/bundle/release/. app/build/outputs/bundle/release/
+                        ls -l app/build/outputs/bundle/release/*.aab
+                        # Optional: only needed to read obfuscated crash reports
+                        docker cp arcana-aab-build-${BUILD_NUMBER}:/project/app/build/outputs/mapping/release/mapping.txt app/build/outputs/mapping/release/ || true
+                    '''
                 }
             }
             post {
                 success {
-                    archiveArtifacts artifacts: 'app/build/outputs/bundle/release/*.aab, app/build/outputs/mapping/release/mapping.txt', allowEmptyArchive: true
+                    archiveArtifacts artifacts: 'app/build/outputs/bundle/release/*.aab'
+                    archiveArtifacts artifacts: 'app/build/outputs/mapping/release/mapping.txt', allowEmptyArchive: true
                 }
             }
         }
@@ -298,6 +304,7 @@ pipeline {
             // stage only needs the google-play-key service account to talk to Play.
             // docker create + docker cp (not bind mounts) to dodge the DinD host-path
             // problem (see Build Release AAB note).
+            // Blocking: it only runs when somebody asked for the upload.
             when {
                 allOf {
                     branch 'main'
@@ -305,33 +312,20 @@ pipeline {
                 }
             }
             steps {
-                catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE') {
-                    withCredentials([file(credentialsId: 'google-play-key', variable: 'GP_KEY')]) {
-                        sh '''
-                            set -e
-                            docker rm -f arcana-play-deploy-${BUILD_NUMBER} 2>/dev/null || true
-                            docker create --name arcana-play-deploy-${BUILD_NUMBER} \
-                                localhost:5000/arcana/android-app:${VERSION:-1.0.0} \
-                                bash -c "mkdir -p app/build/outputs/bundle/release && cp /tmp/app-release.aab app/build/outputs/bundle/release/app-release.aab && bundle exec fastlane upload_aab_internal"
-                            docker cp app/build/outputs/bundle/release/app-release.aab arcana-play-deploy-${BUILD_NUMBER}:/tmp/app-release.aab
-                            docker cp "$GP_KEY" arcana-play-deploy-${BUILD_NUMBER}:/project/fastlane/google-play-key.json
-                            docker start -a arcana-play-deploy-${BUILD_NUMBER}
-                            docker rm -f arcana-play-deploy-${BUILD_NUMBER} 2>/dev/null || true
-                        '''
-                    }
+                withCredentials([file(credentialsId: 'google-play-key', variable: 'GP_KEY')]) {
+                    sh '''
+                        set -e
+                        # Also after a failure: the container holds the signing or upload key
+                        trap 'docker rm -f arcana-play-deploy-${BUILD_NUMBER} >/dev/null 2>&1 || true' EXIT
+                        docker rm -f arcana-play-deploy-${BUILD_NUMBER} 2>/dev/null || true
+                        docker create --name arcana-play-deploy-${BUILD_NUMBER} \
+                            localhost:5000/arcana/android-app:${VERSION:-1.0.0} \
+                            bash -c "mkdir -p app/build/outputs/bundle/release && cp /tmp/app-release.aab app/build/outputs/bundle/release/app-release.aab && bundle exec fastlane upload_aab_internal"
+                        docker cp app/build/outputs/bundle/release/app-release.aab arcana-play-deploy-${BUILD_NUMBER}:/tmp/app-release.aab
+                        docker cp "$GP_KEY" arcana-play-deploy-${BUILD_NUMBER}:/project/fastlane/google-play-key.json
+                        docker start -a arcana-play-deploy-${BUILD_NUMBER}
+                    '''
                 }
-            }
-        }
-
-        stage("Verify Artifacts") {
-            when { branch 'main' }
-            steps {
-                sh """
-                    echo '=== Debug APK ==='
-                    ls -la app/build/outputs/apk/debug/ || echo 'Debug APK not found'
-                    echo '=== Release AAB ==='
-                    ls -la app/build/outputs/bundle/release/ || echo 'Release AAB not found'
-                """
             }
         }
 

@@ -64,7 +64,7 @@ This application demonstrates **production-grade architecture** that exceeds 90%
 | **Code Quality** | A+ | Clean, maintainable, well-documented |
 | **Offline Support** | A+ | Changes survive offline use, app restarts and failed requests; [exact rules and limits](#offline-changes) |
 | **Performance** | A | Multi-level caching, optimistic updates |
-| **Testing** | A | 1021 unit tests passing (2026-12-26); coverage in SonarQube |
+| **Testing** | A | 1030 unit tests passing (2026-12-28); coverage in SonarQube |
 | **Scalability** | A | Can handle 100K+ users with minor optimizations |
 | **Maintainability** | A+ | Easy to modify and extend |
 | **Modern Practices** | A+ | Latest Android best practices |
@@ -789,7 +789,7 @@ Every build automatically generates and copies documentation to the project docs
 
 ### Test Suite
 
-`./gradlew testDebugUnitTest` runs **1021 JVM unit tests, 0 failures** (measured 2026-12-26).
+`./gradlew testDebugUnitTest` runs **1030 JVM unit tests, 0 failures** (measured 2026-12-28).
 Coverage is reported by JaCoCo (`createDebugUnitTestCoverageReport`) and imported into
 [SonarQube](https://arcana.boo/sonarqube/dashboard?id=android-app); see the dashboard for the current figure rather than a number frozen here.
 
@@ -806,14 +806,17 @@ tested on the JVM (`ui/screens/UnsentChangesCardTest.kt`); there are no instrume
 The Jenkins multibranch pipeline (`Jenkinsfile`) has these **blocking gates**: a failing
 test, a Sonar gate regression or an architecture violation turns the build **red**.
 
-Other stages run inside `catchError(buildResult: 'SUCCESS')` and do **not** turn the build red
-when they fail: Fastlane CI (lint), the release AAB, the Play Store upload, a safe-qube score
-below its threshold and the metrics upload. Check those stages by hand before a release.
+Two steps do **not** turn the build red when they fail: a safe-qube score below its threshold (a
+critical finding does) and the metrics upload. `JenkinsfileTest.kt` fails when another stage starts
+to ignore its failures.
 
 | Gate | Stage | Fails the build when… |
 |------|-------|-----------------------|
 | **Unit tests** | Unit Tests with Coverage | any `testDebugUnitTest` test fails |
 | **Coverage / SonarQube** | SonarQube Analysis | the SonarQube quality gate is not `OK` (overall coverage < 80% on business logic, or a new-code rating regresses) |
+| **Lint** | Fastlane Lint | `lintDebug` reports an error |
+| **Release bundle** (main) | Build Release AAB | the signed AAB cannot be built, or is missing afterwards |
+| **Play upload** (main, on request) | Deploy to Play (internal) | the upload fails |
 | **Architecture** | Architecture Qube | `arch-qube` score < 90 (`--threshold 90`) |
 
 ### Notes on the gate implementation

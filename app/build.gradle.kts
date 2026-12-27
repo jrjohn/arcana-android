@@ -210,8 +210,15 @@ kotlin {
     }
 }
 
+// Load Mockito as a Java agent. Otherwise it attaches itself while the tests run, and that fails in a
+// test process that ran certain other tests before.
+val mockitoAgent = configurations.create("mockitoAgent") { isTransitive = false }
+dependencies { mockitoAgent(libs.mockito.core) }
+
 // Configure test task
 tasks.withType<Test> {
+    jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-javaagent:${mockitoAgent.singleFile}") })
+
     // Suppress OpenJDK warning about bootstrap classpath
     jvmArgs("-XX:+IgnoreUnrecognizedVMOptions", "-Xshare:off")
 
