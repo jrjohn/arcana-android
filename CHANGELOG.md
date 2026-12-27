@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.1](https://github.com/jrjohn/arcana-android/compare/v1.4.0...v1.4.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* send every edited field and keep unsent changes through a sync ([#212](https://github.com/jrjohn/arcana-android/issues/212)) ([13e4ec6](https://github.com/jrjohn/arcana-android/commit/13e4ec6123ee3f30cfad6b67102587d7230d5bf3))
+
 ## [1.4.0](https://github.com/jrjohn/arcana-android/compare/v1.3.18...v1.4.0) (2026-12-26)
 
 
