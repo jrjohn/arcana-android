@@ -13,7 +13,9 @@ import kotlin.test.assertTrue
 class JenkinsfileTest {
 
     // The tests run in app/
-    private val stages: Map<String, String> = File("../Jenkinsfile").readText()
+    private val pipeline = File("../Jenkinsfile").readText()
+
+    private val stages: Map<String, String> = pipeline
         .split(Regex("""(?=\bstage\(")""")).drop(1)
         .associateBy { it.substringAfter("stage(\"").substringBefore("\"") }
 
@@ -33,4 +35,47 @@ class JenkinsfileTest {
         assertTrue(commands.any { it.trim() == "ls -l app/build/outputs/bundle/release/*.aab" })
         assertFalse(commands.any { "|| true" in it || "allowEmptyArchive" in it })
     }
+
+    /**
+     * Jenkins traces shell commands and masks a secret only in its original form, so a part of it or
+     * another encoding shows up in the log. Arguments are visible to every process on the host.
+     */
+    @Test
+    fun `secrets reach neither a traced command nor an argument`() {
+        val scripts = Regex("'''(.*?)'''|\"\"\"(.*?)\"\"\"", RegexOption.DOT_MATCHES_ALL).findAll(pipeline)
+            .map { it.groupValues[1] + it.groupValues[2] }
+        assertEquals(emptyList(), scripts.flatMap(::leaks).toList())
+        // `docker inspect` shows what compose passes on
+        assertFalse(Regex("PASSWORD|KEYSTORE|KEY_ALIAS").containsMatchIn(File("../docker-compose.ci.yml").readText()))
+    }
+
+    @Test
+    fun `the check for secrets finds the ways they leaked`() {
+        listOf(
+            """KEY="$(base64 "${'$'}KEYSTORE_FILE")" docker compose run app""",
+            "set +x\nset -x\nprintf '%s' \"${'$'}KEY_PASSWORD\" > file",
+            "set +x\ndocker run -e PASSWORD=${'$'}KEY_PASSWORD app",
+            "set +x\nCOPY=${'$'}{KEY_PASSWORD}\ncurl -u \"${'$'}COPY:\" https://example.com",
+        ).forEach { assertEquals(1, leaks(it).size, it) }
+    }
+
+    /** The lines of a shell [script] that use a secret while tracing is on, or as an argument. */
+    private fun leaks(script: String): List<String> {
+        val files = Regex("""file\(credentialsId: '[^']+', variable: '(\w+)'""").findAll(pipeline).map { it.groupValues[1] }.toSet()
+        val values = (Regex("""(?:string\(credentialsId: '[^']+', variable|passwordVariable): '(\w+)'""").findAll(pipeline)
+            .map { it.groupValues[1] } + "SONAR_TOKEN" + "SONAR_AUTH_TOKEN").toMutableSet()
+        assertTrue(files.isNotEmpty() && "KEY_PASSWORD" in values)
+        var traced = true
+        return script.lines().map(String::trim).filterNot { it.startsWith("#") }.filter { line ->
+            if (line == "set +x") traced = false
+            if (line == "set -x") traced = true
+            val assigned = Regex("""^(\w+)=\S*$""").find(line)?.groupValues?.get(1)
+            val usesValue = values.any { line.uses(it) }
+            if (usesValue && assigned != null) values += assigned
+            val isArgument = usesValue && assigned == null && "printf '" !in line
+            (usesValue || files.any { line.uses(it) }) && traced || isArgument
+        }
+    }
+
+    private fun String.uses(variable: String) = Regex("""\$\{?$variable\b""").containsMatchIn(this)
 }

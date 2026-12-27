@@ -207,16 +207,19 @@ pipeline {
                     // .scannerwork/report-task.txt, then read the gate status. The
                     // jenkins agent has only curl (no jq), so parse JSON with grep.
                     sh '''
+                        set +x
                         set -e
                         # plugin exposes the token as SONAR_AUTH_TOKEN (2.x) or SONAR_TOKEN
                         TOKEN="${SONAR_AUTH_TOKEN:-$SONAR_TOKEN}"
                         RT=.scannerwork/report-task.txt
                         [ -f "$RT" ] || { echo "report-task.txt not found — scanner did not run"; exit 1; }
+                        # The token goes to curl through stdin: arguments are visible to other processes
+                        sonar() { printf 'user = "%s:"\\n' "$TOKEN" | curl -s -K - "$SONAR_HOST_URL/api/$1"; }
                         CE_TASK_ID=$(grep '^ceTaskId=' "$RT" | cut -d= -f2-)
                         echo "CE task id: $CE_TASK_ID"
                         ANALYSIS_ID=""
                         for i in $(seq 1 60); do
-                            RESP=$(curl -s -u "$TOKEN:" "$SONAR_HOST_URL/api/ce/task?id=$CE_TASK_ID")
+                            RESP=$(sonar "ce/task?id=$CE_TASK_ID")
                             ST=$(echo "$RESP" | grep -o '"status":"[A-Z_]*"' | head -1 | cut -d'"' -f4)
                             echo "  CE status: ${ST:-?} (try $i)"
                             if [ "$ST" = "SUCCESS" ]; then
@@ -228,7 +231,7 @@ pipeline {
                             sleep 5
                         done
                         [ -n "$ANALYSIS_ID" ] || { echo "CE task did not finish in time"; exit 1; }
-                        GATE=$(curl -s -u "$TOKEN:" "$SONAR_HOST_URL/api/qualitygates/project_status?analysisId=$ANALYSIS_ID")
+                        GATE=$(sonar "qualitygates/project_status?analysisId=$ANALYSIS_ID")
                         GST=$(echo "$GATE" | grep -o '"status":"[A-Z]*"' | head -1 | cut -d'"' -f4)
                         echo "Quality gate: ${GST:-UNKNOWN}"
                         if [ "$GST" != "OK" ]; then
@@ -258,27 +261,32 @@ pipeline {
                     string(credentialsId: 'android-key-password', variable: 'KEY_PASSWORD'),
                     string(credentialsId: 'android-store-password', variable: 'STORE_PASSWORD')
                 ]) {
-                    // This compose talks to the HOST docker daemon, so bind-mount
-                    // source paths resolve on the host, not in this jenkins container
-                    // — `- .:/project` shadowed the baked Gemfile and
-                    // `- ./keystore.jks:...` couldn't be seen by the host daemon
-                    // (#42/#43/#49/#50). So mount NO workspace path: the image bakes
-                    // /project (source + Gemfile + bundle), the keystore is passed as
-                    // base64 the container decodes in-place, and the signed AAB is
-                    // pulled back with `docker cp` (CLI-side copy, no path mount).
+                    // This compose talks to the HOST docker daemon, so bind-mount source paths
+                    // resolve on the host, not in this jenkins container (#42/#43/#49/#50). The
+                    // image bakes /project (source + Gemfile + bundle); the signing key goes in
+                    // and the signed AAB comes out with `docker cp`.
                     sh '''
+                        # Jenkins traces commands and masks a secret only in its original form.
+                        # The key goes in as files: not in the log, an argument or `docker inspect`.
+                        set +x
                         set -e
-                        # Also after a failure: the container holds the signing or upload key
-                        trap 'docker rm -f arcana-aab-build-${BUILD_NUMBER} >/dev/null 2>&1 || true' EXIT
-                        docker rm -f arcana-aab-build-${BUILD_NUMBER} 2>/dev/null || true
-                        KEYSTORE_B64="$(base64 -w0 "$KEYSTORE_FILE")" \
-                        KEY_ALIAS="$KEY_ALIAS" KEY_PASSWORD="$KEY_PASSWORD" STORE_PASSWORD="$STORE_PASSWORD" \
-                            docker compose -f docker-compose.ci.yml run --name arcana-aab-build-${BUILD_NUMBER} android-aab
+                        COMPOSE="docker compose -f docker-compose.ci.yml"
+                        KEYS=$(mktemp -d)
+                        trap 'rm -rf "${KEYS:?}"; $COMPOSE rm -fsv android-aab >/dev/null 2>&1 || true' EXIT
+                        printf '%s' "$KEY_ALIAS" > "$KEYS/KEY_ALIAS"
+                        printf '%s' "$KEY_PASSWORD" > "$KEYS/KEY_PASSWORD"
+                        printf '%s' "$STORE_PASSWORD" > "$KEYS/STORE_PASSWORD"
+                        cp "$KEYSTORE_FILE" "$KEYS/keystore.jks"
+                        $COMPOSE create --force-recreate android-aab
+                        CTR=$($COMPOSE ps -aq android-aab)
+                        docker cp "$KEYS/." "$CTR:/tmp/signing"
+                        rm -rf "${KEYS:?}"
+                        docker start -a "$CTR"
                         mkdir -p app/build/outputs/bundle/release app/build/outputs/mapping/release
-                        docker cp arcana-aab-build-${BUILD_NUMBER}:/project/app/build/outputs/bundle/release/. app/build/outputs/bundle/release/
+                        docker cp "$CTR:/project/app/build/outputs/bundle/release/." app/build/outputs/bundle/release/
                         ls -l app/build/outputs/bundle/release/*.aab
                         # Optional: only needed to read obfuscated crash reports
-                        docker cp arcana-aab-build-${BUILD_NUMBER}:/project/app/build/outputs/mapping/release/mapping.txt app/build/outputs/mapping/release/ || true
+                        docker cp "$CTR:/project/app/build/outputs/mapping/release/mapping.txt" app/build/outputs/mapping/release/ || true
                     '''
                 }
             }
@@ -314,8 +322,9 @@ pipeline {
             steps {
                 withCredentials([file(credentialsId: 'google-play-key', variable: 'GP_KEY')]) {
                     sh '''
+                        set +x
                         set -e
-                        # Also after a failure: the container holds the signing or upload key
+                        # Also after a failure: the container holds the upload key
                         trap 'docker rm -f arcana-play-deploy-${BUILD_NUMBER} >/dev/null 2>&1 || true' EXIT
                         docker rm -f arcana-play-deploy-${BUILD_NUMBER} 2>/dev/null || true
                         docker create --name arcana-play-deploy-${BUILD_NUMBER} \
