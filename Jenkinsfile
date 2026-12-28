@@ -15,28 +15,27 @@
 
 pipeline {
     // agent none at the top on purpose: the executor is taken by the "Android CI" wrapper
-    // stage below, i.e. only AFTER lock('ci-android-build') is acquired. With `agent any`
+    // stage below, i.e. only AFTER the lock 'ci-heavy-build' is acquired. With `agent any`
     // here, a build waiting for the lock sat on one of the two Built-In executors doing
     // nothing (2026-09-15: main #146 idled behind PR-82 while 8 other repos queued).
     agent none
 
     options {
-        // Serialize ALL android builds (every branch + PR) on the shared CI host.
-        // disableConcurrentBuilds() below is per-branch only; on 2026-09-14 three
-        // android builds overlapped (two Gradle containers ~4.9 GB + ~3.4 GB) and the
-        // host ran out of RAM (swap full, load 141), Jenkins went unhealthy and PR-76 was
-        // OOM-killed (exit 137). Same pattern as springboot's lock('ci-springboot-build').
-        // lock MUST stay BEFORE timeout: declarative nests options in order, so the
-        // timeout starts only after the lock is acquired and waiting for another android
-        // build (a main release build can take ~6.5h) never counts toward the limit.
-        // Lock-wait also holds no executor: the node is allocated inside the lock (see agent).
-        // Verified on this Jenkins with two throwaway jobs: lock-wait + 40s work = 81s
-        // under a 1-minute timeout -> SUCCESS; the log shows "Lock acquired" before
-        // "Timeout set to expire".
-        lock('ci-android-build')
+        // One heavy build at a time on the shared CI host, together with the Rust, Spring Boot
+        // and desktop builds. With a lock of its own (ci-android-build) a release bundle ran
+        // next to a Rust test build on 2026-12-28 and left the host 2.4 GB of free memory.
+        // disableConcurrentBuilds() below is per-branch only.
+        // One lock for the whole build and not one per Gradle stage: each stage would wait
+        // again, holding an executor and using up the timeout.
+        // priority: the queue can hold more than 20 builds of the other repos (default 0). An
+        // android build goes next, so it waits for the build that runs now, not for the queue.
+        // lock MUST stay BEFORE timeout: declarative nests options in order, so the timeout
+        // starts only after the lock is acquired. Waiting holds no executor either: the node
+        // is allocated inside the lock (see agent).
+        lock(resource: 'ci-heavy-build', priority: 1)
         // Only a backstop for what the limit of the stage "Build" does not cover: the wait for an
         // executor (this build holds the lock meanwhile), the checkout and `post`.
-        timeout(time: 18, unit: 'HOURS')
+        timeout(time: 12, unit: 'HOURS')
         // PR builds: a newer push aborts the older build (frees executors + locks; Renovate PRs stacked 5 builds 2026-12-09).
         // main / release branches: abortPrevious=false -> queue, never cut a release/sign/push midway.
         disableConcurrentBuilds(abortPrevious: env.CHANGE_ID != null)
@@ -70,13 +69,8 @@ pipeline {
         // The time limit is on this inner stage because a stage applies its options before it gets its
         // agent: next to `agent`, or in the options at the top, it also counts the wait for a free
         // executor. On 2026-12-28 a build spent two of its three hours waiting like that.
-        // 9h. The amd64 release builds run under qemu (no native arm64 aapt2/d8),
-        // so Build Release AAB (bundleRelease ~136m) + Build Release APK
-        // (assembleRelease ~120m) plus ~123m of earlier stages legitimately need
-        // ~6.5h. The old 360m timeout was sized when those release stages failed
-        // instantly (0m, broken keystore mount) and aborted #51 mid-APK at 384m.
         stage("Build") {
-        options { timeout(time: 540, unit: 'MINUTES') }
+        options { timeout(time: 4, unit: 'HOURS') }
         stages {
         stage("Checkout") {
             steps {
@@ -124,8 +118,10 @@ pipeline {
             // Build #21 was killed mid-gradle by a Jenkins agent flap and left
             // /root/.gradle/caches/journal-1/journal-1.lock owned by a dead PID,
             // blocking the next gradle invocation with a "Timeout waiting to lock
-            // journal cache" error. disableConcurrentBuilds() guarantees no other
-            // build holds the volume right now, so it's safe to wipe stale locks.
+            // journal cache" error. All branches and PRs share this volume (its name is fixed in
+            // docker-compose.ci.yml). The lock 'ci-heavy-build' is held for the whole build, so no
+            // other build uses the volume now and it is safe to wipe stale locks.
+            // disableConcurrentBuilds() would not be enough: it is per branch only.
             // Wipe-list rationale (kept here, not inside the sh-c, so embedded
             //   '#' / em-dash / inner quotes don't confuse the shell):
             //   *.lock                  — stale advisory locks from dead PIDs
@@ -135,18 +131,25 @@ pipeline {
             //   caches/transforms-*     — occasional ASM/D8 corruption
             //   caches/*/transforms-*   — same, nested under per-version dirs
             //   daemon/                 — stale daemon registry PIDs
+            //   init.d/                 — an old volume can hold the Nexus init script that Gradle 8
+            //                              rejects; today's is empty (gradle-nexus-init.gradle)
+            // Containers of a build that was killed can still run Gradle on the volume: they go first.
             steps {
                 sh '''
+                    docker ps -aq --filter volume=arcana-android_gradle-cache | xargs -r docker rm -fv
                     docker run --rm \
                         -v arcana-android_gradle-cache:/cache \
                         alpine:3 \
-                        sh -c "find /cache -name '*.lock' -type f -delete 2>/dev/null ; rm -rf /cache/caches/journal-1 /cache/caches/transforms-* /cache/caches/*/transforms-* /cache/daemon 2>/dev/null ; true"
+                        sh -c "find /cache -name '*.lock' -type f -delete 2>/dev/null ; rm -rf /cache/caches/journal-1 /cache/caches/transforms-* /cache/caches/*/transforms-* /cache/daemon /cache/init.d 2>/dev/null ; true"
                     # Also reclaim docker network subnet pool — bridge driver only has
                     # ~30 /16 slots in the default pool. Each multibranch PR build
                     # claims one (NAME_default), and #34 hit "all predefined address
                     # pools have been fully subnetted" on a fresh main build because
                     # closed-PR networks were never reclaimed.
-                    docker network prune -f >/dev/null 2>&1 || true
+                    # Only networks of this repository (NAME = its workspaces): `network prune` also
+                    # hits a network that a build of another repository has just created.
+                    docker network ls -q --filter dangling=true --filter name=^android-app-pipeline-mb_ \
+                        | xargs -r docker network rm >/dev/null 2>&1 || true
                 '''
             }
         }

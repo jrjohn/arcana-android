@@ -42,6 +42,21 @@ class JenkinsfileTest {
         assertTrue(commands.isNotEmpty() && commands.all { "-x testDebugUnitTest" in it }, "$commands")
     }
 
+    /** The CI host is shared: a build without a limit, or next to another heavy one, can take it down. */
+    @Test
+    fun `heavy work has a memory limit and does not run next to another heavy build`() {
+        val services = File("../docker-compose.ci.yml").readText()
+            .substringAfter("\nservices:\n").substringBefore("\nvolumes:\n")
+            .split(Regex("(?m)^(?=  [a-z-]+:$)")).filter { it.isNotBlank() }
+        assertEquals(5, services.size)
+        services.forEach { service ->
+            val limit = Regex("(?m)^    mem_limit: (\\S+)$").find(service)?.groupValues?.get(1)
+            assertTrue(limit != null && "    memswap_limit: $limit\n" in service, service)
+        }
+        val options = pipeline.substringAfter("options {").substringBefore("timeout(")
+        assertTrue("\n        lock(resource: 'ci-heavy-build', priority: 1)\n" in options)
+    }
+
     /**
      * Jenkins traces shell commands and masks a secret only in its original form, so a part of it or
      * another encoding shows up in the log. Arguments are visible to every process on the host.
