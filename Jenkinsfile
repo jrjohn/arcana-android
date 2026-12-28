@@ -28,18 +28,15 @@ pipeline {
         // OOM-killed (exit 137). Same pattern as springboot's lock('ci-springboot-build').
         // lock MUST stay BEFORE timeout: declarative nests options in order, so the
         // timeout starts only after the lock is acquired and waiting for another android
-        // build (a main release build can take ~6.5h) never counts toward the 540 min.
+        // build (a main release build can take ~6.5h) never counts toward the limit.
         // Lock-wait also holds no executor: the node is allocated inside the lock (see agent).
         // Verified on this Jenkins with two throwaway jobs: lock-wait + 40s work = 81s
         // under a 1-minute timeout -> SUCCESS; the log shows "Lock acquired" before
         // "Timeout set to expire".
         lock('ci-android-build')
-        // 9h. The amd64 release builds run under qemu (no native arm64 aapt2/d8),
-        // so Build Release AAB (bundleRelease ~136m) + Build Release APK
-        // (assembleRelease ~120m) plus ~123m of earlier stages legitimately need
-        // ~6.5h. The old 360m timeout was sized when those release stages failed
-        // instantly (0m, broken keystore mount) and aborted #51 mid-APK at 384m.
-        timeout(time: 540, unit: 'MINUTES')
+        // Only a backstop for what the limit of the stage "Build" does not cover: the wait for an
+        // executor (this build holds the lock meanwhile), the checkout and `post`.
+        timeout(time: 18, unit: 'HOURS')
         // PR builds: a newer push aborts the older build (frees executors + locks; Renovate PRs stacked 5 builds 2026-12-09).
         // main / release branches: abortPrevious=false -> queue, never cut a release/sign/push midway.
         disableConcurrentBuilds(abortPrevious: env.CHANGE_ID != null)
@@ -69,6 +66,17 @@ pipeline {
       stage("Android CI") {
         // Single executor for the whole build, allocated inside the lock (top-level agent none).
         agent any
+        stages {
+        // The time limit is on this inner stage because a stage applies its options before it gets its
+        // agent: next to `agent`, or in the options at the top, it also counts the wait for a free
+        // executor. On 2026-12-28 a build spent two of its three hours waiting like that.
+        // 9h. The amd64 release builds run under qemu (no native arm64 aapt2/d8),
+        // so Build Release AAB (bundleRelease ~136m) + Build Release APK
+        // (assembleRelease ~120m) plus ~123m of earlier stages legitimately need
+        // ~6.5h. The old 360m timeout was sized when those release stages failed
+        // instantly (0m, broken keystore mount) and aborted #51 mid-APK at 384m.
+        stage("Build") {
+        options { timeout(time: 540, unit: 'MINUTES') }
         stages {
         stage("Checkout") {
             steps {
@@ -464,6 +472,8 @@ pipeline {
                     sh "bash /data/projects/_scripts/arch-qube-metrics.sh \$(pwd) arcana-android || true"
                 }
             }
+        }
+        }
         }
         }
       // post runs on the stage's executor (its sh steps need a node; top-level has none)
