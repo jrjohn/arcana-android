@@ -273,6 +273,8 @@ pipeline {
                         COMPOSE="docker compose -f docker-compose.ci.yml"
                         KEYS=$(mktemp -d)
                         trap 'rm -rf "${KEYS:?}"; $COMPOSE rm -fsv android-aab >/dev/null 2>&1 || true' EXIT
+                        # sh skips the EXIT trap when Jenkins stops the step (abort, timeout): make TERM a normal exit
+                        trap 'exit 143' TERM INT HUP
                         printf '%s' "$KEY_ALIAS" > "$KEYS/KEY_ALIAS"
                         printf '%s' "$KEY_PASSWORD" > "$KEYS/KEY_PASSWORD"
                         printf '%s' "$STORE_PASSWORD" > "$KEYS/STORE_PASSWORD"
@@ -329,6 +331,7 @@ pipeline {
                         set -e
                         # Also after a failure: the container holds the upload key
                         trap 'docker rm -f arcana-play-deploy-${BUILD_NUMBER} >/dev/null 2>&1 || true' EXIT
+                        trap 'exit 143' TERM INT HUP
                         docker rm -f arcana-play-deploy-${BUILD_NUMBER} 2>/dev/null || true
                         docker create --name arcana-play-deploy-${BUILD_NUMBER} \
                             localhost:5000/arcana/android-app:${VERSION:-1.0.0} \
@@ -351,6 +354,7 @@ pipeline {
                     def sqRc = sh(returnStatus: true, script: """
                         SQ="arcana-safe-qube-\$(printf '%s' "\${BRANCH_NAME}-\${BUILD_NUMBER}" | tr -c 'A-Za-z0-9_.-' '-')"
                         trap 'docker rm -fv "\$SQ" >/dev/null 2>&1 || true' EXIT
+                        trap 'exit 143' TERM INT HUP
                         docker rm -fv "\$SQ" 2>/dev/null || true
                         # Pinned in tools/safe-qube.version; NO :latest fallback (an unpinned image would
                         # change the verdict without a commit here).
