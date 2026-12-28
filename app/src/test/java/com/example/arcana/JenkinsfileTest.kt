@@ -57,6 +57,17 @@ class JenkinsfileTest {
         assertTrue("\n        lock(resource: 'ci-heavy-build', priority: 1)\n" in options)
     }
 
+    /** All builds share one Gradle cache. Under another name the clean-up works on a volume that no build uses. */
+    @Test
+    fun `the clean-up stage reaches the Gradle cache of the builds`() {
+        val compose = File("../docker-compose.ci.yml").readText()
+        val volume = Regex("(?m)^  gradle-cache:\\n    name: (\\S+)$").find(compose)?.groupValues?.get(1)
+        val cleanup = stages.getValue("Cleanup Stale Gradle Locks")
+        assertEquals(setOf(volume), Regex("""-v (\S+):/cache""").findAll(cleanup).map { it.groupValues[1] }.toSet())
+        assertTrue("--filter volume=$volume |" in cleanup)
+        assertFalse("network prune" in pipeline.lines().filterNot { it.trim().startsWith("#") }.joinToString("\n"))
+    }
+
     /**
      * Jenkins traces shell commands and masks a secret only in its original form, so a part of it or
      * another encoding shows up in the log. Arguments are visible to every process on the host.

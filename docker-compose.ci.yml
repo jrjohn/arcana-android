@@ -76,9 +76,12 @@ services:
     command: bash scripts/signed-build.sh build_release
 
 volumes:
+  # One volume for all branches and PRs. With a name per project every branch kept its own 2.6 GB for
+  # good, and "Cleanup Stale Gradle Locks" in the Jenkinsfile cleaned a volume that no build used.
+  # Two Gradle builds must never use it at once: a shared volume was given up in May 2026 because builds
+  # blocked each other on journal-1.lock. The Jenkinsfile holds the lock 'ci-heavy-build' for the whole build.
+  # external: `docker compose down -v` keeps it. That stage creates it; elsewhere run
+  # `docker volume create arcana-android_gradle-cache` once.
   gradle-cache:
-    # Per-job volume (auto-named <project>_gradle-cache).
-    # Reverted from external shared volume — that triggered persistent
-    # journal-1 lock contention inside the container that no
-    # gradle.properties knob could resolve. Accept the cold-build cost
-    # for now; revisit when we understand the race.
+    name: arcana-android_gradle-cache
+    external: true
