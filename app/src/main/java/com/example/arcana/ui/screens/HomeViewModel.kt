@@ -13,6 +13,7 @@ import com.example.arcana.domain.model.User
 import com.example.arcana.domain.model.UserChange
 import com.example.arcana.domain.service.UserService
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -135,6 +136,11 @@ class HomeViewModel @Inject constructor(
             _output.update { it.copy(isLoading = true) }
             try {
                 action()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Timber.e(error, "Could not settle the refused changes")
+                _effect.send(Effect.ShowSnackbar(SYNC_FAILED_MESSAGE))
             } finally {
                 _output.update { it.copy(isLoading = false) }
             }
@@ -165,7 +171,14 @@ class HomeViewModel @Inject constructor(
             }
 
             // Fetch total user count from API
-            val totalCount = userService.getTotalUserCount()
+            val totalCount = try {
+                userService.getTotalUserCount()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Timber.e(error, "Could not count the users")
+                _output.value.totalUserCount
+            }
             _output.update { it.copy(isLoading = false, totalUserCount = totalCount) }
         }
     }

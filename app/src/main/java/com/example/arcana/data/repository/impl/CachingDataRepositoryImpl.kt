@@ -27,7 +27,9 @@ class CachingDataRepository internal constructor(
     // Scope for event-bus collection. Injectable so unit tests can supply a
     // scope tied to runTest's scheduler and assert deterministically, instead
     // of sleeping for a real-thread Dispatchers.Default collector to catch up.
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    // Injectable so unit tests can let cache entries expire without waiting.
+    private val now: () -> Long = System::currentTimeMillis
 ) : DataRepository, Syncable {
 
     // Production constructor used by Hilt — owns an app-lifetime supervised scope.
@@ -54,12 +56,12 @@ class CachingDataRepository internal constructor(
      */
     private data class CacheEntry<T>(
         val data: T,
-        val timestamp: Long = System.currentTimeMillis()
-    ) {
-        fun isExpired(): Boolean {
-            return System.currentTimeMillis() - timestamp > CACHE_TTL_MS
-        }
-    }
+        val timestamp: Long
+    )
+
+    private fun <T> cacheEntry(data: T) = CacheEntry(data, now())
+
+    private fun CacheEntry<*>.isExpired(): Boolean = now() - timestamp > CACHE_TTL_MS
 
     /**
      * JVM-compatible LRU cache backed by LinkedHashMap (replaces android.util.LruCache
@@ -111,7 +113,7 @@ class CachingDataRepository internal constructor(
         // Fetch from delegate
         return delegate.getUsersPage(page).onSuccess { (users, totalPages) ->
             // Store in cache
-            pageCache.put(page, CacheEntry(Pair(users, totalPages)))
+            pageCache.put(page, cacheEntry(Pair(users, totalPages)))
             Timber.d("CachingDataRepository: Cached page $page with ${users.size} users")
         }
     }
@@ -140,7 +142,7 @@ class CachingDataRepository internal constructor(
         Timber.d("CachingDataRepository: Cache MISS for total count, fetching from delegate")
 
         val count = delegate.getTotalUserCount()
-        totalCountCache = CacheEntry(count)
+        totalCountCache = cacheEntry(count)
         Timber.d("CachingDataRepository: Cached total count: $count")
         return count
     }
@@ -158,7 +160,7 @@ class CachingDataRepository internal constructor(
             }
             .map { users ->
                 // Update cache with fresh data from Flow
-                fullUserListCache = CacheEntry(users)
+                fullUserListCache = cacheEntry(users)
                 Timber.d("CachingDataRepository: Cached ${users.size} users from Flow")
                 users
             }

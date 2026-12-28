@@ -22,7 +22,10 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -67,10 +70,18 @@ class OfflineFirstDataRepository @Inject constructor(
         // Keep cache in sync with database
         // This ensures cache is always up-to-date
         scope.launch {
-            userDao.getUsers().collect { users ->
-                usersCache.update { users.associateBy { it.id } }
-                Timber.d("UsersCache updated: ${users.size} users")
-            }
+            // In a flow of its own: getUsers() itself throws when the database is closed
+            flow { emitAll(userDao.getUsers()) }
+                .catch { error ->
+                    // Nobody waits for this coroutine: uncaught, the error would end the app.
+                    // Without updates the cache would grow stale, so lookups go to the DB again.
+                    Timber.e(error, "Could not read the users, cache is off")
+                    emit(emptyList())
+                }
+                .collect { users ->
+                    usersCache.update { users.associateBy { it.id } }
+                    Timber.d("UsersCache updated: ${users.size} users")
+                }
         }
     }
 

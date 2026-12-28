@@ -18,22 +18,23 @@ services:
   # baked /project source, then Jenkins pulls reports out with `docker cp`.
   # The lane runs tests, ALWAYS generates the coverage report (so Sonar can
   # import it even on a red test run), then re-exits with the test result so a
-  # failing test fails the stage.
+  # failing test fails the stage. The report must not run the tests again (-x): Gradle
+  # repeats a failed test task, and the second run overwrites the report of the first.
   android-test:
     image: localhost:5000/arcana/android-app:${VERSION:-1.0.0}
     volumes:
       - gradle-cache:/root/.gradle
     command: >
       bash -c "./gradlew testDebugUnitTest --no-daemon --continue; rc=$$?;
-               ./gradlew createDebugUnitTestCoverageReport --no-daemon || true;
+               ./gradlew createDebugUnitTestCoverageReport -x testDebugUnitTest --no-daemon || true;
                exit $$rc"
 
-  # fastlane ci: lint + unit tests via fastlane
+  # Android lint via fastlane; the unit tests run in android-test
   android-fastlane:
     image: localhost:5000/arcana/android-app:${VERSION:-1.0.0}
     volumes:
       - gradle-cache:/root/.gradle
-    command: bundle exec fastlane ci
+    command: bundle exec fastlane lint
 
   # fastlane bundle_release: signed release AAB for Play Store.
   #
@@ -43,44 +44,23 @@ services:
   # ("Could not locate Gemfile", #42/#43/#49) and `- ./keystore.jks:...`
   # resolved to a path the host couldn't see ("not a directory", #50). The
   # image already bakes the source + Gemfile + `bundle install` at /project.
-  # The keystore is injected as base64 (KEYSTORE_B64) and decoded in-place.
+  # Jenkins copies the signing key into the created container with `docker cp`;
+  # scripts/signed-build.sh reads it from there.
   # Jenkins pulls the signed AAB back out with `docker cp` (no path mount).
   # Validated on bluesea 2026-05-27: BUILD SUCCESSFUL, signReleaseBundle OK.
   android-aab:
     image: localhost:5000/arcana/android-app:${VERSION:-1.0.0}
     volumes:
       - gradle-cache:/root/.gradle
-    # `:-` defaults keep `docker compose run <other-service>` from warning that
-    # these are unset — compose interpolates every service when it parses the
-    # file, even for the build/test lanes that don't use the keystore. The real
-    # values are exported by the "Build Release AAB" stage before it runs.
-    environment:
-      - KEYSTORE_B64=${KEYSTORE_B64:-}
-      - KEY_ALIAS=${KEY_ALIAS:-}
-      - KEY_PASSWORD=${KEY_PASSWORD:-}
-      - STORE_PASSWORD=${STORE_PASSWORD:-}
-    command: >
-      bash -c "echo \"$$KEYSTORE_B64\" | base64 -d > /project/keystore.jks &&
-               KEYSTORE_FILE=/project/keystore.jks bundle exec fastlane bundle_release"
+    command: bash scripts/signed-build.sh bundle_release
 
-  # fastlane build_release: signed release APK. Same env-b64 keystore design as
-  # android-aab (see note there) — no workspace/keystore bind mount.
+  # fastlane build_release: signed release APK. The signing key is handed
+  # over as for android-aab.
   android-release:
     image: localhost:5000/arcana/android-app:${VERSION:-1.0.0}
     volumes:
       - gradle-cache:/root/.gradle
-    # `:-` defaults keep `docker compose run <other-service>` from warning that
-    # these are unset — compose interpolates every service when it parses the
-    # file, even for the build/test lanes that don't use the keystore. The real
-    # values are exported by the "Build Release AAB" stage before it runs.
-    environment:
-      - KEYSTORE_B64=${KEYSTORE_B64:-}
-      - KEY_ALIAS=${KEY_ALIAS:-}
-      - KEY_PASSWORD=${KEY_PASSWORD:-}
-      - STORE_PASSWORD=${STORE_PASSWORD:-}
-    command: >
-      bash -c "echo \"$$KEYSTORE_B64\" | base64 -d > /project/keystore.jks &&
-               KEYSTORE_FILE=/project/keystore.jks bundle exec fastlane build_release"
+    command: bash scripts/signed-build.sh build_release
 
 volumes:
   gradle-cache:
