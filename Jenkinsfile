@@ -145,7 +145,12 @@ pipeline {
 
         stage("Gradle Build") {
             steps {
-                sh "docker compose -f docker-compose.ci.yml run --rm android-build"
+                sh '''
+                    C="android-build-$(printf '%s' "${BRANCH_NAME}-${BUILD_NUMBER}" | tr -c 'A-Za-z0-9_.-' '-')"
+                    trap 'docker rm -fv "$C" >/dev/null 2>&1 || true' EXIT
+                    trap 'exit 143' TERM INT HUP
+                    docker compose -f docker-compose.ci.yml run --rm --name "$C" android-build
+                '''
             }
         }
 
@@ -156,7 +161,9 @@ pipeline {
             // can import it in the next stage.
             steps {
                 sh '''
-                    docker rm -f arcana-test-build-${BUILD_NUMBER} 2>/dev/null || true
+                    trap 'docker rm -fv arcana-test-build-${BUILD_NUMBER} >/dev/null 2>&1 || true' EXIT
+                    trap 'exit 143' TERM INT HUP
+                    docker rm -fv arcana-test-build-${BUILD_NUMBER} 2>/dev/null || true
                     # Jenkins runs sh with -e: without set +e a red test run aborted on the next line, so
                     # `exit $TEST_RC` was dead code and the JUnit/JaCoCo reports were never copied out.
                     set +e
@@ -167,7 +174,7 @@ pipeline {
                     docker cp arcana-test-build-${BUILD_NUMBER}:/project/app/build/reports/. app/build/reports/ 2>/dev/null || true
                     docker cp arcana-test-build-${BUILD_NUMBER}:/project/app/build/test-results/. app/build/test-results/ 2>/dev/null || true
                     docker cp arcana-test-build-${BUILD_NUMBER}:/project/app/build/outputs/. app/build/outputs/ 2>/dev/null || true
-                    docker rm -f arcana-test-build-${BUILD_NUMBER} 2>/dev/null || true
+                    docker rm -fv arcana-test-build-${BUILD_NUMBER} 2>/dev/null || true
                     exit $TEST_RC
                 '''
             }
@@ -246,7 +253,12 @@ pipeline {
         stage("Fastlane Lint") {
             // Blocking. Lint only: the unit tests already ran in "Unit Tests with Coverage".
             steps {
-                sh "docker compose -f docker-compose.ci.yml run --rm android-fastlane"
+                sh '''
+                    C="android-lint-$(printf '%s' "${BRANCH_NAME}-${BUILD_NUMBER}" | tr -c 'A-Za-z0-9_.-' '-')"
+                    trap 'docker rm -fv "$C" >/dev/null 2>&1 || true' EXIT
+                    trap 'exit 143' TERM INT HUP
+                    docker compose -f docker-compose.ci.yml run --rm --name "$C" android-fastlane
+                '''
             }
         }
 
@@ -408,6 +420,8 @@ pipeline {
                     # Branch in the name: BUILD_NUMBER restarts at 1 on every branch, so two branches building
                     # at once used the same name and one's `docker rm -f` deleted the other's container.
                     AQ="arcana-arch-qube-android-$(printf '%s' "${BRANCH_NAME}-${BUILD_NUMBER}" | tr -c 'A-Za-z0-9_.-' '-')"
+                    trap 'docker rm -fv "$AQ" >/dev/null 2>&1 || true' EXIT
+                    trap 'exit 143' TERM INT HUP
                     docker rm -fv "$AQ" 2>/dev/null || true
                     # Version pinned in tools/arch-qube.version (shared with tools/arch-check.sh).
                     # ghcr.io first (public, multi-arch), then arcana.boo. NO :latest fallback:
