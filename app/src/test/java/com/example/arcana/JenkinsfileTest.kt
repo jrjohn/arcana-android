@@ -36,6 +36,12 @@ class JenkinsfileTest {
         assertFalse(commands.any { "|| true" in it || "allowEmptyArchive" in it })
     }
 
+    @Test
+    fun `the coverage report keeps the results of the test run`() {
+        val commands = File("../docker-compose.ci.yml").readLines().filter { "createDebugUnitTestCoverageReport" in it }
+        assertTrue(commands.isNotEmpty() && commands.all { "-x testDebugUnitTest" in it }, "$commands")
+    }
+
     /**
      * Jenkins traces shell commands and masks a secret only in its original form, so a part of it or
      * another encoding shows up in the log. Arguments are visible to every process on the host.

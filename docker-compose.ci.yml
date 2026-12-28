@@ -18,14 +18,15 @@ services:
   # baked /project source, then Jenkins pulls reports out with `docker cp`.
   # The lane runs tests, ALWAYS generates the coverage report (so Sonar can
   # import it even on a red test run), then re-exits with the test result so a
-  # failing test fails the stage.
+  # failing test fails the stage. The report must not run the tests again (-x): Gradle
+  # repeats a failed test task, and the second run overwrites the report of the first.
   android-test:
     image: localhost:5000/arcana/android-app:${VERSION:-1.0.0}
     volumes:
       - gradle-cache:/root/.gradle
     command: >
       bash -c "./gradlew testDebugUnitTest --no-daemon --continue; rc=$$?;
-               ./gradlew createDebugUnitTestCoverageReport --no-daemon || true;
+               ./gradlew createDebugUnitTestCoverageReport -x testDebugUnitTest --no-daemon || true;
                exit $$rc"
 
   # Android lint via fastlane; the unit tests run in android-test

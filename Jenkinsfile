@@ -277,8 +277,11 @@ pipeline {
                         printf '%s' "$KEY_PASSWORD" > "$KEYS/KEY_PASSWORD"
                         printf '%s' "$STORE_PASSWORD" > "$KEYS/STORE_PASSWORD"
                         cp "$KEYSTORE_FILE" "$KEYS/keystore.jks"
-                        $COMPOSE create --force-recreate android-aab
+                        # An aborted build can leave containers behind; there must be exactly one
+                        $COMPOSE rm -fsv android-aab
+                        $COMPOSE create android-aab
                         CTR=$($COMPOSE ps -aq android-aab)
+                        [ "$(echo "$CTR" | wc -w)" -eq 1 ] || { echo "expected one container, got: $CTR"; exit 1; }
                         docker cp "$KEYS/." "$CTR:/tmp/signing"
                         rm -rf "${KEYS:?}"
                         docker start -a "$CTR"

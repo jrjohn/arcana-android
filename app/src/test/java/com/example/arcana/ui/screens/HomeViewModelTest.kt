@@ -8,6 +8,7 @@ import com.example.arcana.domain.model.UserChange
 import com.example.arcana.domain.service.UserService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -143,5 +144,25 @@ class HomeViewModelTest {
         advanceUntilIdle()
         verify(userService).discardRefusedChanges()
         assertFalse(viewModel.output.value.isLoading)
+    }
+
+    @Test
+    fun `a database error is shown and does not end the app`() = runTest {
+        val broken = IllegalStateException("database closed")
+        whenever(userService.getUsers()).thenReturn(flowOf(emptyList()))
+        whenever(userService.syncUsers()).thenReturn(true)
+        whenever(userService.getTotalUserCount()).thenThrow(broken)
+        whenever(userService.retryRefusedChanges()).thenThrow(broken)
+        whenever(userService.discardRefusedChanges()).thenThrow(broken)
+        viewModel = HomeViewModel(userService, analyticsTracker)
+        advanceUntilIdle()
+        assertFalse(viewModel.output.value.isLoading)
+
+        for (input in listOf(HomeViewModel.Input.RetryRefusedChanges, HomeViewModel.Input.DiscardRefusedChanges)) {
+            viewModel.onEvent(input)
+            advanceUntilIdle()
+            assertEquals(HomeViewModel.Effect.ShowSnackbar("Sync failed"), viewModel.effect.first())
+            assertFalse(viewModel.output.value.isLoading)
+        }
     }
 }

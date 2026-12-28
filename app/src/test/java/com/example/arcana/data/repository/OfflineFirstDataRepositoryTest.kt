@@ -12,12 +12,16 @@ import com.example.arcana.data.remote.CreateUserRequest
 import com.example.arcana.domain.repository.CacheEventBus
 import com.example.arcana.data.repository.impl.OfflineFirstDataRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Before
 import org.junit.Test
 import org.mockito.Mockito.clearInvocations
@@ -77,21 +81,43 @@ class OfflineFirstDataRepositoryTest {
                 Unit
             }
         }
-        repository = OfflineFirstDataRepository(
-            userDao,
-            userChangeDao,
-            object : LocalTransaction {
-                override suspend fun <T> run(block: suspend () -> T): T = block()
-            },
-            networkDataSource,
-            networkMonitor,
-            cacheEventBus
-        )
+        repository = newRepository()
         // Reset invocation counters so init-block calls don't pollute individual test verifications.
         clearInvocations(userDao, userChangeDao, networkDataSource, networkMonitor, cacheEventBus)
     }
 
+    private fun newRepository() = OfflineFirstDataRepository(
+        userDao,
+        userChangeDao,
+        object : LocalTransaction {
+            override suspend fun <T> run(block: suspend () -> T): T = block()
+        },
+        networkDataSource,
+        networkMonitor,
+        cacheEventBus
+    )
+
     private fun User.asRequest() = CreateUserRequest(name, "Developer", email, firstName, lastName, avatar)
+
+    // ==================== Cache Tests ====================
+
+    /** runTest itself fails when the coroutine that fills the cache lets the error out */
+    @Test
+    fun `a database that stops answering turns the cache off and nothing else`() = runTest {
+        whenever(userDao.getUsers()).thenReturn(flow {
+            emit(testUsers)
+            throw IllegalStateException("database closed")
+        })
+        val stored = testUsers[0].copy(firstName = "Changed later")
+        whenever(userDao.getUserById(1)).thenReturn(stored)
+
+        val repository = newRepository()
+
+        withContext(Dispatchers.Default) {
+            withTimeoutOrNull(5_000) { while (repository.getUserById(1).getOrNull() != stored) delay(10) }
+        }
+        assertEquals(stored, repository.getUserById(1).getOrNull(), "a stale user from the cache")
+    }
 
     // ==================== getUsers Tests ====================
 

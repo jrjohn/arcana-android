@@ -64,7 +64,7 @@ This application demonstrates **production-grade architecture** that exceeds 90%
 | **Code Quality** | A+ | Clean, maintainable, well-documented |
 | **Offline Support** | A+ | Changes survive offline use, app restarts and failed requests; [exact rules and limits](#offline-changes) |
 | **Performance** | A | Multi-level caching, optimistic updates |
-| **Testing** | A | 1032 unit tests passing (2026-12-28); coverage in SonarQube |
+| **Testing** | A | 1036 unit tests passing (2026-12-28); coverage in SonarQube |
 | **Scalability** | A | Can handle 100K+ users with minor optimizations |
 | **Maintainability** | A+ | Easy to modify and extend |
 | **Modern Practices** | A+ | Latest Android best practices |
@@ -789,7 +789,7 @@ Every build automatically generates and copies documentation to the project docs
 
 ### Test Suite
 
-`./gradlew testDebugUnitTest` runs **1032 JVM unit tests, 0 failures** (measured 2026-12-28).
+`./gradlew testDebugUnitTest` runs **1036 JVM unit tests, 0 failures** (measured 2026-12-28).
 Coverage is reported by JaCoCo (`createDebugUnitTestCoverageReport`) and imported into
 [SonarQube](https://arcana.boo/sonarqube/dashboard?id=android-app); see the dashboard for the current figure rather than a number frozen here.
 
