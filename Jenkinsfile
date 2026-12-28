@@ -15,25 +15,24 @@
 
 pipeline {
     // agent none at the top on purpose: the executor is taken by the "Android CI" wrapper
-    // stage below, i.e. only AFTER lock('ci-android-build') is acquired. With `agent any`
+    // stage below, i.e. only AFTER the lock 'ci-heavy-build' is acquired. With `agent any`
     // here, a build waiting for the lock sat on one of the two Built-In executors doing
     // nothing (2026-09-15: main #146 idled behind PR-82 while 8 other repos queued).
     agent none
 
     options {
-        // Serialize ALL android builds (every branch + PR) on the shared CI host.
-        // disableConcurrentBuilds() below is per-branch only; on 2026-09-14 three
-        // android builds overlapped (two Gradle containers ~4.9 GB + ~3.4 GB) and the
-        // host ran out of RAM (swap full, load 141), Jenkins went unhealthy and PR-76 was
-        // OOM-killed (exit 137). Same pattern as springboot's lock('ci-springboot-build').
-        // lock MUST stay BEFORE timeout: declarative nests options in order, so the
-        // timeout starts only after the lock is acquired and waiting for another android
-        // build (a main release build can take ~6.5h) never counts toward the 540 min.
-        // Lock-wait also holds no executor: the node is allocated inside the lock (see agent).
-        // Verified on this Jenkins with two throwaway jobs: lock-wait + 40s work = 81s
-        // under a 1-minute timeout -> SUCCESS; the log shows "Lock acquired" before
-        // "Timeout set to expire".
-        lock('ci-android-build')
+        // One heavy build at a time on the shared CI host, together with the Rust, Spring Boot
+        // and desktop builds. With a lock of its own (ci-android-build) a release bundle ran
+        // next to a Rust test build on 2026-12-28 and left the host 2.4 GB of free memory.
+        // disableConcurrentBuilds() below is per-branch only.
+        // One lock for the whole build and not one per Gradle stage: each stage would wait
+        // again, holding an executor and using up the timeout.
+        // priority: the queue can hold more than 20 builds of the other repos (default 0). An
+        // android build goes next, so it waits for the build that runs now, not for the queue.
+        // lock MUST stay BEFORE timeout: declarative nests options in order, so the timeout
+        // starts only after the lock is acquired. Waiting holds no executor either: the node
+        // is allocated inside the lock (see agent).
+        lock(resource: 'ci-heavy-build', priority: 1)
         // 9h. The amd64 release builds run under qemu (no native arm64 aapt2/d8),
         // so Build Release AAB (bundleRelease ~136m) + Build Release APK
         // (assembleRelease ~120m) plus ~123m of earlier stages legitimately need
