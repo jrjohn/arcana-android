@@ -33,12 +33,9 @@ pipeline {
         // starts only after the lock is acquired. Waiting holds no executor either: the node
         // is allocated inside the lock (see agent).
         lock(resource: 'ci-heavy-build', priority: 1)
-        // 9h. The amd64 release builds run under qemu (no native arm64 aapt2/d8),
-        // so Build Release AAB (bundleRelease ~136m) + Build Release APK
-        // (assembleRelease ~120m) plus ~123m of earlier stages legitimately need
-        // ~6.5h. The old 360m timeout was sized when those release stages failed
-        // instantly (0m, broken keystore mount) and aborted #51 mid-APK at 384m.
-        timeout(time: 540, unit: 'MINUTES')
+        // Only a backstop for what the limit of the stage "Build" does not cover: the wait for an
+        // executor (this build holds the lock meanwhile), the checkout and `post`.
+        timeout(time: 12, unit: 'HOURS')
         // PR builds: a newer push aborts the older build (frees executors + locks; Renovate PRs stacked 5 builds 2026-12-09).
         // main / release branches: abortPrevious=false -> queue, never cut a release/sign/push midway.
         disableConcurrentBuilds(abortPrevious: env.CHANGE_ID != null)
@@ -68,6 +65,12 @@ pipeline {
       stage("Android CI") {
         // Single executor for the whole build, allocated inside the lock (top-level agent none).
         agent any
+        stages {
+        // The time limit is on this inner stage because a stage applies its options before it gets its
+        // agent: next to `agent`, or in the options at the top, it also counts the wait for a free
+        // executor. On 2026-12-28 a build spent two of its three hours waiting like that.
+        stage("Build") {
+        options { timeout(time: 4, unit: 'HOURS') }
         stages {
         stage("Checkout") {
             steps {
@@ -115,8 +118,10 @@ pipeline {
             // Build #21 was killed mid-gradle by a Jenkins agent flap and left
             // /root/.gradle/caches/journal-1/journal-1.lock owned by a dead PID,
             // blocking the next gradle invocation with a "Timeout waiting to lock
-            // journal cache" error. disableConcurrentBuilds() guarantees no other
-            // build holds the volume right now, so it's safe to wipe stale locks.
+            // journal cache" error. All branches and PRs share this volume (its name is fixed in
+            // docker-compose.ci.yml). The lock 'ci-heavy-build' is held for the whole build, so no
+            // other build uses the volume now and it is safe to wipe stale locks.
+            // disableConcurrentBuilds() would not be enough: it is per branch only.
             // Wipe-list rationale (kept here, not inside the sh-c, so embedded
             //   '#' / em-dash / inner quotes don't confuse the shell):
             //   *.lock                  — stale advisory locks from dead PIDs
@@ -126,25 +131,37 @@ pipeline {
             //   caches/transforms-*     — occasional ASM/D8 corruption
             //   caches/*/transforms-*   — same, nested under per-version dirs
             //   daemon/                 — stale daemon registry PIDs
+            //   init.d/                 — an old volume can hold the Nexus init script that Gradle 8
+            //                              rejects; today's is empty (gradle-nexus-init.gradle)
+            // Containers of a build that was killed can still run Gradle on the volume: they go first.
             steps {
                 sh '''
+                    docker ps -aq --filter volume=arcana-android_gradle-cache | xargs -r docker rm -fv
                     docker run --rm \
                         -v arcana-android_gradle-cache:/cache \
                         alpine:3 \
-                        sh -c "find /cache -name '*.lock' -type f -delete 2>/dev/null ; rm -rf /cache/caches/journal-1 /cache/caches/transforms-* /cache/caches/*/transforms-* /cache/daemon 2>/dev/null ; true"
+                        sh -c "find /cache -name '*.lock' -type f -delete 2>/dev/null ; rm -rf /cache/caches/journal-1 /cache/caches/transforms-* /cache/caches/*/transforms-* /cache/daemon /cache/init.d 2>/dev/null ; true"
                     # Also reclaim docker network subnet pool — bridge driver only has
                     # ~30 /16 slots in the default pool. Each multibranch PR build
                     # claims one (NAME_default), and #34 hit "all predefined address
                     # pools have been fully subnetted" on a fresh main build because
                     # closed-PR networks were never reclaimed.
-                    docker network prune -f >/dev/null 2>&1 || true
+                    # Only networks of this repository (NAME = its workspaces): `network prune` also
+                    # hits a network that a build of another repository has just created.
+                    docker network ls -q --filter dangling=true --filter name=^android-app-pipeline-mb_ \
+                        | xargs -r docker network rm >/dev/null 2>&1 || true
                 '''
             }
         }
 
         stage("Gradle Build") {
             steps {
-                sh "docker compose -f docker-compose.ci.yml run --rm android-build"
+                sh '''
+                    C="android-build-$(printf '%s' "${BRANCH_NAME}-${BUILD_NUMBER}" | tr -c 'A-Za-z0-9_.-' '-')"
+                    trap 'docker rm -fv "$C" >/dev/null 2>&1 || true' EXIT
+                    trap 'exit 143' TERM INT HUP
+                    docker compose -f docker-compose.ci.yml run --rm --name "$C" android-build
+                '''
             }
         }
 
@@ -155,7 +172,9 @@ pipeline {
             // can import it in the next stage.
             steps {
                 sh '''
-                    docker rm -f arcana-test-build-${BUILD_NUMBER} 2>/dev/null || true
+                    trap 'docker rm -fv arcana-test-build-${BUILD_NUMBER} >/dev/null 2>&1 || true' EXIT
+                    trap 'exit 143' TERM INT HUP
+                    docker rm -fv arcana-test-build-${BUILD_NUMBER} 2>/dev/null || true
                     # Jenkins runs sh with -e: without set +e a red test run aborted on the next line, so
                     # `exit $TEST_RC` was dead code and the JUnit/JaCoCo reports were never copied out.
                     set +e
@@ -166,7 +185,7 @@ pipeline {
                     docker cp arcana-test-build-${BUILD_NUMBER}:/project/app/build/reports/. app/build/reports/ 2>/dev/null || true
                     docker cp arcana-test-build-${BUILD_NUMBER}:/project/app/build/test-results/. app/build/test-results/ 2>/dev/null || true
                     docker cp arcana-test-build-${BUILD_NUMBER}:/project/app/build/outputs/. app/build/outputs/ 2>/dev/null || true
-                    docker rm -f arcana-test-build-${BUILD_NUMBER} 2>/dev/null || true
+                    docker rm -fv arcana-test-build-${BUILD_NUMBER} 2>/dev/null || true
                     exit $TEST_RC
                 '''
             }
@@ -245,7 +264,12 @@ pipeline {
         stage("Fastlane Lint") {
             // Blocking. Lint only: the unit tests already ran in "Unit Tests with Coverage".
             steps {
-                sh "docker compose -f docker-compose.ci.yml run --rm android-fastlane"
+                sh '''
+                    C="android-lint-$(printf '%s' "${BRANCH_NAME}-${BUILD_NUMBER}" | tr -c 'A-Za-z0-9_.-' '-')"
+                    trap 'docker rm -fv "$C" >/dev/null 2>&1 || true' EXIT
+                    trap 'exit 143' TERM INT HUP
+                    docker compose -f docker-compose.ci.yml run --rm --name "$C" android-fastlane
+                '''
             }
         }
 
@@ -272,6 +296,8 @@ pipeline {
                         COMPOSE="docker compose -f docker-compose.ci.yml"
                         KEYS=$(mktemp -d)
                         trap 'rm -rf "${KEYS:?}"; $COMPOSE rm -fsv android-aab >/dev/null 2>&1 || true' EXIT
+                        # sh skips the EXIT trap when Jenkins stops the step (abort, timeout): make TERM a normal exit
+                        trap 'exit 143' TERM INT HUP
                         printf '%s' "$KEY_ALIAS" > "$KEYS/KEY_ALIAS"
                         printf '%s' "$KEY_PASSWORD" > "$KEYS/KEY_PASSWORD"
                         printf '%s' "$STORE_PASSWORD" > "$KEYS/STORE_PASSWORD"
@@ -328,6 +354,7 @@ pipeline {
                         set -e
                         # Also after a failure: the container holds the upload key
                         trap 'docker rm -f arcana-play-deploy-${BUILD_NUMBER} >/dev/null 2>&1 || true' EXIT
+                        trap 'exit 143' TERM INT HUP
                         docker rm -f arcana-play-deploy-${BUILD_NUMBER} 2>/dev/null || true
                         docker create --name arcana-play-deploy-${BUILD_NUMBER} \
                             localhost:5000/arcana/android-app:${VERSION:-1.0.0} \
@@ -350,6 +377,7 @@ pipeline {
                     def sqRc = sh(returnStatus: true, script: """
                         SQ="arcana-safe-qube-\$(printf '%s' "\${BRANCH_NAME}-\${BUILD_NUMBER}" | tr -c 'A-Za-z0-9_.-' '-')"
                         trap 'docker rm -fv "\$SQ" >/dev/null 2>&1 || true' EXIT
+                        trap 'exit 143' TERM INT HUP
                         docker rm -fv "\$SQ" 2>/dev/null || true
                         # Pinned in tools/safe-qube.version; NO :latest fallback (an unpinned image would
                         # change the verdict without a commit here).
@@ -403,6 +431,8 @@ pipeline {
                     # Branch in the name: BUILD_NUMBER restarts at 1 on every branch, so two branches building
                     # at once used the same name and one's `docker rm -f` deleted the other's container.
                     AQ="arcana-arch-qube-android-$(printf '%s' "${BRANCH_NAME}-${BUILD_NUMBER}" | tr -c 'A-Za-z0-9_.-' '-')"
+                    trap 'docker rm -fv "$AQ" >/dev/null 2>&1 || true' EXIT
+                    trap 'exit 143' TERM INT HUP
                     docker rm -fv "$AQ" 2>/dev/null || true
                     # Version pinned in tools/arch-qube.version (shared with tools/arch-check.sh).
                     # ghcr.io first (public, multi-arch), then arcana.boo. NO :latest fallback:
@@ -445,6 +475,8 @@ pipeline {
                     sh "bash /data/projects/_scripts/arch-qube-metrics.sh \$(pwd) arcana-android || true"
                 }
             }
+        }
+        }
         }
         }
       // post runs on the stage's executor (its sh steps need a node; top-level has none)
