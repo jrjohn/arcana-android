@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.4](https://github.com/jrjohn/arcana-android/compare/v1.4.3...v1.4.4) (2027-01-02)
+
+
+### Bug Fixes
+
+* **deps:** update dependency org.robolectric:robolectric to v4.19 ([#221](https://github.com/jrjohn/arcana-android/issues/221)) ([2da1b38](https://github.com/jrjohn/arcana-android/commit/2da1b38a15d304e575269901b81eba0dcd6fb1bf))
+
 ## [1.4.3](https://github.com/jrjohn/arcana-android/compare/v1.4.2...v1.4.3) (2026-12-30)
 
 
