@@ -95,7 +95,7 @@ updateUser(user)
 
 **4. Sophisticated Analytics**
 - Automatic screen tracking via `@TrackScreen`
-- Performance measurement built-in
+- `trackPerformance { }` helper to measure an operation; the user list measures its page loads with it
 - Offline persistence with batch uploads to your own endpoint
 - Error tracking with structured error codes
 
@@ -1050,8 +1050,8 @@ SOFTWARE.
 
 ## 📞 Contact & Support
 
-- **Issues**: [GitHub Issues](https://github.com/yourusername/arcana-android/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/yourusername/arcana-android/discussions)
+- **Issues**: [GitHub Issues](https://github.com/jrjohn/arcana-android/issues)
+- **Discussions**: [GitHub Discussions](https://github.com/jrjohn/arcana-android/discussions)
 - **Documentation**: [Architecture Guide](docs/ARCHITECTURE.md)
 
 ---
